@@ -2050,8 +2050,8 @@ class UltraArmP1Base(UltraArmP1InternalMixin):
         self.calibration_parameters(class_name=self.__class__.__name__, joint_number=joint_id, threshold_value=threshold)
         with self.lock:
             command = ProtocolCode.SET_COLLISION_THRESHOLD_P1
-            command += f"J {str(joint_id)}"
-            command += f"P {str(threshold)}"
+            command += f" J{str(joint_id)}"
+            command += f" P{str(threshold)}"
             self._send_command(command)
             return self._response(_async=True, is_set=True)
 
