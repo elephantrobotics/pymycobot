@@ -61,6 +61,19 @@ print(mc.get_angles())
 - **功能：** 读取机器主控版本
 - **返回值：** 主控版本号
 
+#### `get_machine_version()`
+
+- **适用固件：** 主控 2.0 及以上。
+- **功能：** 直接读取结构版本。即使主控报告通信异常或机器故障，只要主控仍可响应，就可以读取。
+- **返回值：** `1` 表示旧结构 1.0（未配置时的默认值），`2` 表示新结构 2.0，`-1` 表示主控固件低于 2.0、主控版本无法确认、无响应或回包无效。读取成功后更新当前实例的 J5 限位。
+
+#### `set_machine_version(version)`
+
+- **适用固件：** 主控 2.0 及以上。
+- **参数：** 输入整数 `1` 或 `2`，选择与实际机器一致的结构。
+- **返回值：** 设置为不同结构时，返回设置后的 `1` 或 `2` 并更新当前实例的 J5 限位。重复设置当前结构时返回 `0`，当前实例限位保持不变。`-1` 表示主控固件低于 2.0、主控版本无法确认、无响应或回包无效。版本不支持或无法确认时 SDK 不会发送结构版本指令。无响应或回包无效时，SDK 会重新读取结构版本，最多三次，仍失败则按旧结构校验。
+- **持久化：** 固件将结构配置保存在 `machine_model.bin`，支持掉电保存。成功切换到不同结构后，SDK 会输出提示并记录必须重新辨识机器的 warning 日志。更新系统后也需按固件要求重新辨识。
+
 #### `get_modified_version()`
 
 - **功能：** 读取修正版本号，仅内部使用
@@ -149,7 +162,7 @@ print(mc.get_angles())
 - **功能:** 设置当前机器人的调试日志模式。
   
 - **参数:** 
-  - `log_state`: `int`, 调试日志状态（0 ~ 7）
+  - `log_state`: `int`, 范围 0 ~ 255。
     - `0`: 不记录任何调试日志 
     - `1`: 仅常规调试日志 (_debug.log)
     - `2`: 仅运动相关日志 (_move.log)
@@ -255,6 +268,32 @@ print(mc.get_angles())
 
 ### 4. 机器人运动控制
 
+运动类接口（如 `send_angles` / `send_coords` / `go_home` 等）支持三种等待档位，由 `_async` 与 `set_limit_switch(2, state)` 共同决定：
+
+| 档位 | 设置方式 | 行为 | 返回时机 |
+| ---- | -------- | ---- | -------- |
+| 完全开环 | `_async=True` | 只下发运动指令，不等待任何回包 | 立刻返回 `1` |
+| 第一层闭环 | `set_limit_switch(2, 0)` + 同步调用（`_async=False`） | 等待通信握手（同指令 `FF 01`） | 握手后返回（多为 `1`） |
+| 完整闭环 | 默认，或 `set_limit_switch(2, 1)` + 同步调用 | 握手后再等到位反馈（`0x5B`） | 到位后返回 |
+
+说明：
+
+- 默认 `sync_mode=True`，同步调用走完整闭环。
+- `_async=True` 时一律按完全开环处理，不受 `set_limit_switch(2, …)` 影响。
+- `set_limit_switch(2, 0/1)` 只影响同步调用是否等到位；debug 日志里仍可能随后看到到位帧，不代表接口还在阻塞等待。
+
+#### `set_limit_switch(limit_mode, state)`
+
+- **功能**：设置运动同步等待开关（Python 侧 `sync_mode`）
+- **参数**：
+  - `limit_mode` (`int`)：`2` 表示同步控制开关（本表仅说明该用法）
+  - `state` (`int`)：
+    - `0`：关闭完整同步等待 → 同步运动仅等第一层闭环（通信握手）
+    - `1`：打开完整同步等待 → 同步运动等到位（完整闭环）
+- **示例**：
+  - `set_limit_switch(2, 0)`：第一层闭环
+  - `set_limit_switch(2, 1)`：完整闭环（与默认一致）
+
 #### `set_control_mode(mode)`
 
 - **功能**：设置机器人运动模式
@@ -282,7 +321,7 @@ print(mc.get_angles())
   - `joint_id`: `int`，关节ID， 范围1 ~ 6
 - **返回值**：`float` 单关节角度
 
-#### `send_angle(id, degree, speed)`
+#### `send_angle(id, degree, speed, _async=False)`
 
 - **功能：** 向机械臂发送一个关节角度
 - **参数：**
@@ -294,24 +333,28 @@ print(mc.get_angles())
       | 2 | -125 ~ 125 |
       | 3 | -154 ~ 154 |
       | 4 | -162 ~ 162 |
-      | 5 | -162 ~ 162 |
+      | 5 | 旧结构 -162 ~ 162；新结构 -252 ~ 72 |
       | 6 | -165 ~ 165 |
 
     - `speed`：机械臂运动速度及范围 1~100
+    - `_async`：（`bool`）是否异步执行，默认 `False`。见本节开头三档说明。
 
-#### `send_angles(angles, speed)`
+    > `Pro450Client` 实例化时查询主控版本。低于 1.4 使用旧结构 J5 范围，1.4 至低于 2.0 使用新结构范围，2.0 及以上通过 `get_machine_version()` 决定。每种查询最多尝试三次。所需版本始终读不到有效值时，按旧结构范围校验。
+
+#### `send_angles(angles, speed, _async=False)`
 
 - **功能：** 将所有角度发送到机械臂的所有关节
 - **参数：**
   - `angles`：度数列表（`List[float]`），长度 6
   - `speed`：（`int`）1 ~ 100
+  - `_async`：（`bool`）是否异步执行，默认 `False`。见本节开头三档说明。
 
 #### `get_coords()`
 
 - **功能：** 从基于基准的坐标系获取机械臂坐标
 - **返回值：** 坐标浮点列表：[x, y, z, rx, ry, rz]
 
-#### `send_coord(id, coord, speed)`
+#### `send_coord(id, coord, speed, _async=False)`
 
 - **功能：** 向机械臂发送一个坐标
 - **参数：**
@@ -326,13 +369,22 @@ print(mc.get_angles())
       | ry | -180 ~ 180 |
       | rz | -180 ~ 180 |
   - `speed`：（`int`）1-100
+  - `_async`：（`bool`）是否异步执行，默认 `False`。见本节开头三档说明。
 
-#### `send_coords(coords, speed)`
+#### `send_coords(coords, speed, _async=False)`
 
 - **功能：**：发送整体坐标和姿态，将机械臂头部从原点移动到您指定的点
 - **参数：**
   - `coords`: 坐标列表，值`[x,y,z,rx,ry,rz]`，长度6
   - `speed` (`int`)：1 ~ 100
+  - `_async`：（`bool`）是否异步执行，默认 `False`。见本节开头三档说明。
+
+#### `go_home(speed=20, _async=False)`
+
+- **功能：** 控制机械臂回到零位（等价于 `send_angles([0,0,0,0,0,0], speed, _async)`）
+- **参数：**
+  - `speed`：（`int`）1 ~ 100，默认 20
+  - `_async`：（`bool`）是否异步执行，默认 `False`。见本节开头三档说明。
 
 #### `pause(deceleration=0)`
 
@@ -755,6 +807,14 @@ print(mc.get_angles())
 - **参数:**
   - `main_version (str)`: 主次版本号，比如 `'1.1'`
   - `modified_version (int)`: 更正版本号，范围 0 ~ 255，默认是 0 
+
+#### `update_screen_firmware(firmware_path, timeout=75)`
+
+- **功能：** 通过 RK 系统的后端接口上传并烧录 450 屏幕固件。
+- **参数:**
+  - `firmware_path (str)`: 固件文件路径，文件名必须为 `450_Screen_Vx.y.z.bin`，例如 `450_Screen_V2.0.4.bin`。版本号会自动从文件名解析。
+  - `timeout (int | float)`: HTTP 请求超时时间（秒），默认 75。
+- **返回值:** 后端返回的已烧录屏幕固件版本号。
 
 #### `set_tool_serial_baud_rate(baud_rate=115200)`
 

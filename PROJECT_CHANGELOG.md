@@ -4,10 +4,62 @@
 
 ## 未发布
 
-### 2026-11-19
+### 2026-12-02
+
+#### 新增
+
+- 新增 `pymycobot.language.get_local_language()`，统一识别支持的中英文语言环境并提供环境变量回退。
+
+#### 变更
+
+- `myagvpro.py`、`pro630.py`、`pro450client.py`、`mercury_api.py`、`ultraarm_p1_base.py` 和 `common.py` 改用统一语言检测逻辑。
 
 #### 修复
 
+- 移除 `locale.getdefaultlocale()`，消除 Python 3.12 的弃用警告，并兼容 Python 3.15 的移除行为。
+- 串口写入发生 `SerialException` 时在记录错误后重新抛出，避免通信断开被静默吞掉。
+
+#### 验证
+
+- `tests/test_utils.py` 共 46 项通过，覆盖中文、英文、非支持语言、环境变量回退和默认英文回退。
+- `python -W error::DeprecationWarning -c "from pymycobot import MyCobot280"` 通过；相关模块语法编译和 `git diff --check` 通过。
+- `tests/common_read_regression_test.py` 覆盖串口写入异常的日志记录和向上抛出行为；与 `tests/test_utils.py` 合计 49 项通过。
+
+### 2026-11-20
+
+#### 新增
+
+- Pro450Client 新增 `set_machine_version()`（`0x38`）和 `get_machine_version()`（`0x39`），用于主控固件 2.0 及以上的结构设置与读取，并补充中英文接口和配置说明。
+
+#### 变更
+
+- Pro450 固件 2.0 及以上按结构版本选择和刷新实例的 J5 软件限位。初始化查询最多尝试三次，无法识别时回退旧结构范围。
+- 将 Pro450 结构版本指令码归入 `common.py` 的 `ProtocolCode`，复用通用单字节收包流程和返回值校验。
+- `set_machine_version()` 成功切换到不同结构后输出并记录必须重新辨识机器的 warning 日志，重复设置同一结构返回 `0` 时不输出或记录该提示。
+- 移除结构版本接口的专用锁，复用 Pro450 既有通信锁完成指令收发。
+- 缓存实例初始化时读取的主控版本。主控低于 2.0 或主控版本无法确认时，结构版本接口返回 `-1` 并输出提示，不发送 `0x38`、`0x39`。
+- `set_machine_version()` 的结构版本参数校验接入 `error.py` 的 Pro450 统一校验入口。
+- 结构版本单字节响应接入 Pro450Client 通用解析分支，结构版本接口调整到类末尾。
+- 结构版本公开接口复用既有通信异常行为，初始化期间的结构版本重试继续处理通信异常。
+
+#### 修复
+
+- 重新辨识提示的 warning 日志移除 `⚠️` 符号，避免 GBK 日志处理器发生 `UnicodeEncodeError`；控制台提示保留该符号。
+
+#### 验证
+
+- `tests/test_utils.py` 共 39 项通过，覆盖与实机日志一致的直接单字节应答、固件版本分流、J5 限位、不同结构设置返回 `1` 或 `2`、重复设置返回 `0`、设置回包丢失后的重新读取和失败回退。确认 `pro450_close_loop.py` 无差异。
+
+### 2026-11-19
+
+#### 变更
+
+- 整理 `pro450_close_loop.py` 中 `_mesg` 的 `wait_time` / `timeout` / `big_wait_time` 配置：去掉 `Pro450Client` 类名判断与重复赋值，合并为单层 450 超时表；保留 Mercury 力控/三指夹爪等待及 `B5` 寄存器 `13/36` 长等待，行为不变。
+- 更新 Pro450 中英文使用文档：补充运动三档（完全开环 / 第一层闭环 / 完整闭环）、`set_limit_switch(2, state)`、`go_home`，以及 `send_angle(s)` / `send_coord(s)` 的 `_async` 说明。
+
+#### 修复
+
+- 闭环运动等待中，`is_moving()` 返回 `-1`（无回包/通信失败）时不再当作“仍在运动”继续等待；连续三次失败后结束等待并返回 `-1`，避免下电后发运动指令长时间刷 `0x2B`。
 - Mercury A1 仅保留 `server_A1_close_loop.py` 作为 Socket 服务端入口，删除旧的 `Server_A1.py` 与 `Server_A1_2.py`，避免误用。
 - `server_A1_close_loop.py` 补齐 `GET_LIMIT_SWITCH (0x0F)` 回包转发，避免 `MercurySocket` 初始化查询的串口响应滞留并错位到后续读取接口。
 - `server_A1_close_loop.py` 的 `/dev/ttyAMA1` 初始化与 `Mercury` 串口客户端保持一致，在打开端口前设置 `RTS=False`，并使用单一常驻读线程逐字节组装、CRC 校验后转发完整响应帧，避免空包或半帧造成查询和关节角度错位。
@@ -16,8 +68,52 @@
 
 #### 验证
 
+- `python -m py_compile pymycobot/pro450_close_loop.py` 通过；对照确认各 genre 的等待参数与重构前一致。
+- 对照确认中英文文档三档表与 `set_limit_switch` / `_async` 行为一致。
 - `server_A1_close_loop.py` 及 `pymycobot/close_loop.py` 通过语法编译检查。
 - 模拟串口分段到达 `0x0F` 与 `0x02` 回包，确认常驻读线程仅转发 CRC 校验通过的完整帧。
+
+### 2026-11-18
+
+#### 修复
+
+- Pro450 闭环等待中，`TOOL_SERIAL_WRITE_DATA`（`0xB5`）超时不再调用手臂 `is_moving`（`0x2B`）判定丢包并重发，避免夹爪校准等透传指令被误重传后返回 `-1`。
+
+#### 验证
+
+- 代码审阅确认仅排除 `TOOL_SERIAL_WRITE_DATA` 的手臂丢包重传分支；手臂运动指令路径未改动。
+
+### 2026-11-12
+
+#### 新增
+
+- Pro450Client 新增 `update_screen_firmware()`，通过 RK 后端 `POST /testtool/firmware` 上传并烧录 450 屏幕固件。
+
+#### 变更
+
+- 屏幕固件只接受 `450_Screen_Vx.y.z.bin` 命名，接口自动解析并提交版本号；文件名、文件存在性及超时参数由 `error.py` 统一校验。
+- 新增 `requests` 运行时依赖，并补充 Pro450 中英文接口说明。
+
+#### 修复
+
+#### 验证
+
+- 补充屏幕固件上传请求、非标准文件名和缺失文件拒绝的单元测试。
+
+### 2026-11-04
+
+#### 新增
+
+- Pro450Client 实例化时读取主控 `get_system_version()` 并按版本选择 J5 软件限位：1.4 及以上使用新结构 `-252° ~ 72°`，旧结构保持 `-162° ~ 162°`。
+
+#### 变更
+
+- Pro450 的角度校验、软件限位设置和多关节角度校验改为使用实例缓存的结构配置；系统版本读取最多重试 3 次，失败时回退旧结构配置。
+- 更新 Pro450 中英文文档，说明新旧结构 J5 限位和版本识别规则。
+
+#### 验证
+
+- `tests/test_utils.py` 共 27 项测试通过，覆盖 Pro450 新旧结构 J5 边界、版本重试及失败回退；相关模块通过语法编译和 `git diff --check`。
 
 ### 2026-10-29
 

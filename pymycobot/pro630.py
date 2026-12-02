@@ -1,5 +1,4 @@
 # coding=utf-8
-import locale
 import time
 import threading
 import serial
@@ -7,13 +6,7 @@ from pymycobot.close_loop import CloseLoop
 from pymycobot.error import calibration_parameters
 from pymycobot.common import ProtocolCode
 from pymycobot.robot_info import _interpret_status_code
-
-
-def get_local_language():
-    language, _ = locale.getdefaultlocale()
-    if language not in ["zh_CN", "en_US"]:
-        language = "en_US"
-    return language
+from pymycobot.language import get_local_language
 
 
 def setup_serial_connect(port, baudrate="115200", timeout=0.1):
