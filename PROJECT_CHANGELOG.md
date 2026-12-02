@@ -17,11 +17,13 @@
 #### 修复
 
 - 移除 `locale.getdefaultlocale()`，消除 Python 3.12 的弃用警告，并兼容 Python 3.15 的移除行为。
+- 串口写入发生 `SerialException` 时在记录错误后重新抛出，避免通信断开被静默吞掉。
 
 #### 验证
 
 - `tests/test_utils.py` 共 46 项通过，覆盖中文、英文、非支持语言、环境变量回退和默认英文回退。
 - `python -W error::DeprecationWarning -c "from pymycobot import MyCobot280"` 通过；相关模块语法编译和 `git diff --check` 通过。
+- `tests/common_read_regression_test.py` 覆盖串口写入异常的日志记录和向上抛出行为；与 `tests/test_utils.py` 合计 49 项通过。
 
 ### 2026-11-20
 

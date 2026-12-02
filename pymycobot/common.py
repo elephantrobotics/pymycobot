@@ -1225,6 +1225,7 @@ def write(self, command, method=None):
             self._serial_port.write(command)
         except serial.SerialException as e:
             self.log.error(f"Serial port error: {e}")
+            raise
 
         # self._serial_port.write(command)
         # self._serial_port.flush()
