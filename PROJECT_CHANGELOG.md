@@ -4,6 +4,25 @@
 
 ## 未发布
 
+### 2026-12-02
+
+#### 新增
+
+- 新增 `pymycobot.language.get_local_language()`，统一识别支持的中英文语言环境并提供环境变量回退。
+
+#### 变更
+
+- `myagvpro.py`、`pro630.py`、`pro450client.py`、`mercury_api.py`、`ultraarm_p1_base.py` 和 `common.py` 改用统一语言检测逻辑。
+
+#### 修复
+
+- 移除 `locale.getdefaultlocale()`，消除 Python 3.12 的弃用警告，并兼容 Python 3.15 的移除行为。
+
+#### 验证
+
+- `tests/test_utils.py` 共 46 项通过，覆盖中文、英文、非支持语言、环境变量回退和默认英文回退。
+- `python -W error::DeprecationWarning -c "from pymycobot import MyCobot280"` 通过；相关模块语法编译和 `git diff --check` 通过。
+
 ### 2026-11-20
 
 #### 新增

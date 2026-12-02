@@ -12,12 +12,33 @@ from pymycobot.error import MyCobotPro450DataException, ultraArmP1DataException
 from pymycobot.pro450client import Pro450Client
 from pymycobot.ultraarm_p1_base import UltraArmP1Base
 from pymycobot import utils
+from pymycobot import language
 
 port = utils.get_port_list()
 print(port)
 
 detect_result = utils.detect_port_of_basic()
 print(detect_result)
+
+
+@pytest.mark.parametrize(
+    "locale_value, environment, expected",
+    [
+        ("zh_CN", {}, "zh_CN"),
+        ("en_US", {}, "en_US"),
+        ("ja_JP", {}, "en_US"),
+        (None, {"LANG": "zh_CN.UTF-8"}, "zh_CN"),
+        (None, {}, "en_US"),
+    ],
+)
+def test_get_local_language(monkeypatch, locale_value, environment, expected):
+    monkeypatch.setattr(language.locale, "getlocale", lambda: (locale_value, "UTF-8"))
+    for variable in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(variable, raising=False)
+    for variable, value in environment.items():
+        monkeypatch.setenv(variable, value)
+
+    assert language.get_local_language() == expected
 
 
 class UltraArmP1(UltraArmP1Base):

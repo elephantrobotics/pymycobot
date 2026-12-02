@@ -6,10 +6,10 @@ import struct
 import logging
 import sys
 import platform
-import locale
 
 import serial
 from pymycobot.robot_info import Robot320Info
+from pymycobot.language import get_local_language
 
 from pymycobot.log import setup_logging
 from pymycobot.error import calibration_parameters
@@ -932,9 +932,7 @@ class DataProcessor(object):
                 error_key = "servo_error"
             if error_key is not None:
                 robot_320_info = Robot320Info.error_info
-                locale_lang = locale.getdefaultlocale()[0]
-                if locale_lang not in ["zh_CN", "en_US"]:
-                    locale_lang = "en_US"
+                locale_lang = get_local_language()
                 # for i in range(len(res)):
                 #     if res[i] != 0:
                 #         data_bin = bin(res[i])[2:]
@@ -1001,9 +999,7 @@ class DataProcessor(object):
                 error_key = "read_next_error"
             if error_key is not None:
                 robot_320_info = Robot320Info.error_info
-                locale_lang = locale.getdefaultlocale()[0]
-                if locale_lang not in ["zh_CN", "en_US"]:
-                    locale_lang = "en_US"
+                locale_lang = get_local_language()
                 for i in range(len(res)):
                     val = res[i]
                     error_list = []

@@ -1,5 +1,4 @@
 # coding=utf-8
-import locale
 import math
 import os
 import struct
@@ -13,6 +12,7 @@ from pymycobot.pro450_close_loop import Pro450CloseLoop
 from pymycobot.error import calibration_parameters
 from pymycobot.robot_info import _interpret_status_code, RobotStatusPro450Info
 from pymycobot.common import ProtocolCode,ProGripper
+from pymycobot.language import get_local_language
 
 
 class Pro450Client(Pro450CloseLoop):
@@ -33,9 +33,7 @@ class Pro450Client(Pro450CloseLoop):
         self.read_threading = threading.Thread(target=self.read_thread, args=("socket",))
         self.read_threading.daemon = True
         self.read_threading.start()
-        self.language, _ = locale.getdefaultlocale()
-        if self.language not in ["zh_CN", "en_US"]:
-            self.language = "en_US"
+        self.language = get_local_language()
         self.max_joint, self.min_joint = 0, 0
         self._system_version = None
         self._pro450_limit_profile = "Pro450Client"

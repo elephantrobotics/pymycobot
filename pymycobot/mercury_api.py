@@ -1,21 +1,19 @@
 # coding=utf-8
 
-import locale
 import numpy as np
 
 from pymycobot.error import restrict_serial_port
 from pymycobot.common import ProtocolCode, FingerGripper
 from pymycobot.robot_info import _interpret_status_code
 from pymycobot.close_loop import CloseLoop
+from pymycobot.language import get_local_language
 
 
 class MercuryCommandGenerator(CloseLoop):
     def __init__(self, debug=False):
         super(MercuryCommandGenerator, self).__init__(debug)
         # 同步模式
-        self.language, _ = locale.getdefaultlocale()
-        if self.language not in ["zh_CN", "en_US"]:
-            self.language = "en_US"
+        self.language = get_local_language()
         self.max_joint, self.min_joint = 0, 0
 
     def _joint_limit_init(self):

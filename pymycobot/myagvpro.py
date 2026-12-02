@@ -1,15 +1,15 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
 import decimal
-import locale
 import re
 import threading
 import time
 import enum
 
 from .myagvapi import CommunicationProtocol, Utils, setup_serial_connect, setup_logging
+from .language import get_local_language
 
-LOCAL_LANGUAGE_CODE, _ = locale.getdefaultlocale()
+LOCAL_LANGUAGE_CODE = get_local_language()
 
 
 class ProtocolCode(enum.Enum):
