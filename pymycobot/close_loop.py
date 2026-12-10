@@ -732,6 +732,8 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
         Args:
             baud (int): baud rate
         """
+        if self.__class__.__name__ in ["Mercury", "MercurySocket"]:
+            return self._mesg(ProtocolCode.TOOL_SERIAL_SET_BAUD, *baud.to_bytes(4, 'big'))
         return self._mesg(ProtocolCode.TOOL_SERIAL_SET_BAUD, baud)
 
     def tool_serial_set_timeout(self, max_time):
