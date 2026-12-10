@@ -4,13 +4,27 @@
 
 ## 6.1.2 API 使用说明
 
-使用以下接口前，请先导入 API：
+使用以下接口前，请根据机型创建实例。
+
+**Mercury A1（单臂）：**
 
 ```python
 from pymycobot import Mercury
 
 mc = Mercury('/dev/ttyAMA1')
 print(mc.get_angles())
+```
+
+**Mercury B1 / X1（双臂）：** 左右臂分别使用固定串口 `/dev/left_arm` 和 `/dev/right_arm`，各创建一个 `Mercury` 实例。
+
+```python
+from pymycobot import Mercury
+
+left_arm = Mercury('/dev/left_arm')
+right_arm = Mercury('/dev/right_arm')
+
+print(left_arm.get_angles())
+print(right_arm.get_angles())
 ```
 
 ### 1. 系统状态
@@ -95,25 +109,26 @@ print(mc.get_angles())
 
 #### `get_angles()`
 
-- **功能：** 获取全部关节角度。
+- **功能：** 获取机械臂 J1～J7 的角度。
 - **返回值：** 长度为 7 的浮点角度列表。
 
 #### `get_angle(joint_id)`
 
 - **功能：** 获取单关节角度。
-- **参数：** `joint_id`（`int`）：1 ~ 7。
+- **参数：** `joint_id`（`int`）：J1～J7；X1 右臂还支持 J11、J12、J13。
 - **返回值：** 对应关节角度。
 
-#### `send_angle(id, degree, speed)`
+#### `send_angle(joint_id, angle, speed, _async=False)`
 
 - **功能：** 控制单关节运动。
-- **参数：** `id` 为关节 ID（1 ~ 7）；`degree` 为目标角度；`speed` 为 1 ~ 100。
-- **关节范围：** J1 `-178 ~ 178`，J2 `-74 ~ 130`，J3 `-178 ~ 178`，J4 `-180 ~ 10`，J5 `-178 ~ 178`，J6 `-20 ~ 273`，J7 `-180 ~ 180`。
+- **参数：** `joint_id` 为关节 ID；`angle` 为目标角度（度）；`speed` 为 1～100；`_async` 为异步模式，默认 `False`。
+- **SDK 角度校验范围（度）：** J1 `-165～165`、J2 `-50～120`、J3 `-165～165`、J4 `-165～1`、J5 `-165～165`、J6 `-75～255`、J7 `-165～165`。
+- **X1 右臂附加关节：** J11 下巴 `-55～0°`、J12 头部／颈部 `-70～220°`、J13 腰部 `-160～160°`。通过右臂实例使用 `send_angle()` 单关节控制。
 
 #### `send_angles(angles, speed)`
 
-- **功能：** 控制全部关节运动。
-- **参数：** `angles` 为长度 7 的角度列表；`speed` 为 1 ~ 100。
+- **功能：** 控制机械臂 J1～J7 运动。
+- **参数：** `angles` 为长度 7 的角度列表；`speed` 为 1 ~ 100。X1 的 J11～J13 不包含在此列表中。
 
 #### `get_coords()`
 
@@ -374,3 +389,439 @@ print(mc.get_angles())
 
 - **功能：** 读取末端 485 波特率和超时时间。
 - **返回值：** `[波特率, 超时毫秒数]`。
+
+### 16. myGripper F100 力控夹爪
+
+#### `set_pro_gripper(gripper_address, value=0, has_return=False, gripper_id=14)`
+
+- **功能：** 按寄存器地址设置参数，`value` 的范围取决于地址。
+
+- **参数：**
+  - `gripper_address`：要设置的寄存器地址，常用地址见下表。
+  - `value`：寄存器值，范围取决于地址
+  - `has_return`：默认 False
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+| 功能 | `gripper_address` | `value` |
+| --- | --- | --- |
+| 设置夹爪 ID | 3 | 1～254 |
+| 设置使能状态 | 10 | 0 关闭；1 开启 |
+| 设置顺时针运行误差 | 21 | 0～16 |
+| 设置逆时针运行误差 | 23 | 0～16 |
+| 设置最小启动力 | 25 | 0～254 |
+| 设置 IO 输出 | 29 | 0、1、16 或 17 |
+| 设置 IO 张开角度 | 30 | 0～100 |
+| 设置 IO 闭合角度 | 31 | 0～100 |
+| 设置舵机虚位 | 41 | 0～100 |
+| 设置夹持电流参数 | 43 | 100～300 |
+
+#### `get_pro_gripper(gripper_address, gripper_id=14)`
+
+- **功能：** 按寄存器地址读取参数。
+
+- **参数：**
+  - `gripper_address`：要读取的寄存器地址，常用地址见下表。
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+| 功能 | `gripper_address` | 返回内容 |
+| --- | --- | --- |
+| 读取固件主版本号 | 1 | 主版本号 |
+| 读取固件次版本号 | 2 | 次版本号 |
+| 读取夹爪 ID | 4 | ID |
+| 读取顺时针运行误差 | 22 | 误差值 |
+| 读取逆时针运行误差 | 24 | 误差值 |
+| 读取最小启动力 | 26 | 启动力值 |
+| 读取 IO 张开角度 | 34 | 角度值 |
+| 读取 IO 闭合角度 | 35 | 角度值 |
+| 读取当前队列数据量 | 40 | 队列数据量 |
+| 读取舵机虚位 | 42 | 虚位值 |
+| 读取夹持电流参数 | 44 | 电流参数 |
+
+#### `set_pro_gripper_angle(gripper_angle, gripper_id=14)`
+
+- **功能：** 设置角度。
+
+- **参数：**
+  - `gripper_angle`：角度，范围 0～100
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_pro_gripper_angle(gripper_id=14)`
+
+- **功能：** 读取角度。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_pro_gripper_open(gripper_id=14)`
+
+- **功能：** 张开（100）。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `set_pro_gripper_close(gripper_id=14)`
+
+- **功能：** 闭合（0）。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `set_pro_gripper_calibration(gripper_id=14)`
+
+- **功能：** 校准零位。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_pro_gripper_status(gripper_id=14)`
+
+- **功能：** 读取夹持状态。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_pro_gripper_torque(torque, gripper_id=14)`
+
+- **功能：** 设置力矩。
+
+- **参数：**
+  - `torque`：力矩，范围 0～100
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_pro_gripper_torque(gripper_id=14)`
+
+- **功能：** 读取力矩。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_pro_gripper_speed(speed, gripper_id=14)`
+
+- **功能：** 设置速度。
+
+- **参数：**
+  - `speed`：速度，范围 1～100
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_pro_gripper_speed(gripper_id=14)`
+
+- **功能：** 读取速度。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_pro_gripper_abs_angle(angle, gripper_id=14)`
+
+- **功能：** 设置绝对角度。
+
+- **参数：**
+  - `angle`：角度，范围 0～100
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `set_pro_gripper_pause(gripper_id=14)`
+
+- **功能：** 暂停运动。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `set_pro_gripper_resume(gripper_id=14)`
+
+- **功能：** 恢复运动。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `set_pro_gripper_stop(gripper_id=14)`
+
+- **功能：** 停止运动。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+
+
+### 17. myGripper H100 三指夹爪
+
+#### `get_hand_firmware_major_version(gripper_id=14)`
+
+- **功能：** 读取固件主/次版本。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `get_hand_firmware_minor_version(gripper_id=14)`
+
+- **功能：** 读取固件主/次版本。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_id(new_hand_id, gripper_id=14)`
+
+- **功能：** 设置夹爪 ID。
+
+- **参数：**
+  - `new_hand_id`：新夹爪 ID，范围 1～254
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_gripper_id(gripper_id=14)`
+
+- **功能：** 读取夹爪 ID。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_angle(hand_id, gripper_angle, gripper_id=14)`
+
+- **功能：** 设置单关节角度。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `gripper_angle`：角度，范围 0～100
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_gripper_angle(hand_id, gripper_id=14)`
+
+- **功能：** 读取单关节角度。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_angles(angles, speed, gripper_id=14)`
+
+- **功能：** 设置全部关节角度。
+
+- **参数：**
+  - `angles`：六个角度的列表，每项为 0～100 的整数
+  - `speed`：速度，范围 1～100
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_gripper_angles(gripper_id=14)`
+
+- **功能：** 读取全部关节角度。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_torque(hand_id, torque, gripper_id=14)`
+
+- **功能：** 设置单关节力矩。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `torque`：力矩，范围 0～100
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_gripper_torque(hand_id, gripper_id=14)`
+
+- **功能：** 读取单关节力矩。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_calibrate(hand_id, gripper_id=14)`
+
+- **功能：** 校准关节零位。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_gripper_status(gripper_id=14)`
+
+- **功能：** 读取状态：0 运动中，1 停止未夹持，2 停止且已夹持，3 夹持后物体掉落。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_enabled(flag, gripper_id=14)`
+
+- **功能：** 设置使能，`flag` 为 0 或 1。
+
+- **参数：**
+  - `flag`：使能状态，0 或 1
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `set_hand_gripper_speed(hand_id, speed, gripper_id=14)`
+
+- **功能：** 设置速度/读取默认速度。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `speed`：速度，范围 1～100
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_gripper_default_speed(hand_id, gripper_id=14)`
+
+- **功能：** 设置速度/读取默认速度。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_p(hand_id, value, gripper_id=14)`
+
+- **功能：** 设置 P 值。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `value`：参数值，范围 0～254
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_gripper_p(hand_id, gripper_id=14)`
+
+- **功能：** 读取 P 值。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_i(hand_id, value, gripper_id=14)`
+
+- **功能：** 设置 I 值。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `value`：参数值，范围 0～254
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_gripper_i(hand_id, gripper_id=14)`
+
+- **功能：** 读取 I 值。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_d(hand_id, value, gripper_id=14)`
+
+- **功能：** 设置 D 值。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `value`：参数值，范围 0～254
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_gripper_d(hand_id, gripper_id=14)`
+
+- **功能：** 读取 D 值。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_min_pressure(hand_id, value, gripper_id=14)`
+
+- **功能：** 设置最小启动力。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `value`：参数值，范围 0～254
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_gripper_min_pressure(hand_id, gripper_id=14)`
+
+- **功能：** 读取最小启动力。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_clockwise(hand_id, value, gripper_id=14)`
+
+- **功能：** 设置顺时针参数。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `value`：参数值，范围 0～16
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_gripper_clockwise(hand_id, gripper_id=14)`
+
+- **功能：** 读取顺时针参数。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_counterclockwise(hand_id, value, gripper_id=14)`
+
+- **功能：** 设置逆时针参数。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `value`：参数值，范围 0～16
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_gripper_counterclockwise(hand_id, gripper_id=14)`
+
+- **功能：** 读取逆时针参数。
+
+- **参数：**
+  - `hand_id`：关节编号，范围 1～6
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。
+
+#### `set_hand_gripper_pinch_action_speed_consort(pinch_pose, rank_mode, idle_flag=None, gripper_id=14)`
+
+- **功能：** 设置捏合动作及闭合等级：`pinch_pose` 为 0～4，`rank_mode` 为 0～5，`idle_flag` 为 `None` 或 1。
+
+- **参数：**
+  - `pinch_pose`：捏合动作：0 回零，1 食指与拇指，2 中指与拇指，3 食指与中指，4 三指
+  - `rank_mode`：闭合等级，范围 0～5
+  - `idle_flag`：默认 None；为 1 时空闲手指可自由操作
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备命令执行结果；超时可能返回 None。
+
+#### `get_hand_model(gripper_id=14)`
+
+- **功能：** 读取手型：0 左手，1 右手。
+
+- **参数：**
+  - `gripper_id`：夹爪 ID，默认 14，范围 1～254
+- **返回值：** 设备读取结果；超时可能返回 None。

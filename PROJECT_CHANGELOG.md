@@ -8,21 +8,29 @@
 
 #### 新增
 
+- Mercury 中英文 API 文档末尾新增 F100 力控夹爪及 H100 三指夹爪独立章节，按接口列出功能、参数和返回值，并补充常用夹爪寄存器表。
 - Mercury 新增 `get_tool_config()`，读取末端 485 波特率和超时时间。
 - Mercury 新增 `is_motor_pause()`，读取电机暂停状态。
 
 #### 修复
 
+- 将 `MercurySocket` 的 J12 角度上限从 245° 修正为 220°，与串口接口一致。
+- 修复 H100 捏合接口在 `idle_flag=None` 时未传递指定夹爪 ID 的问题；读取全部关节角度时正确传递夹爪 ID。
 - Mercury 和 MercurySocket 的 `tool_serial_set_timeout()` 默认 10000 ms，校验 1000～10000 ms 并按高字节在前发送两字节超时值。
 - Mercury 和 MercurySocket 的 `tool_serial_set_baud()` 按高字节在前编码四字节波特率，修复大于 255 的波特率无法发送的问题。
 
 #### 变更
 
+- Mercury 中英文文档补充 X1 J11 下巴、J12 头颈和 J13 腰部的右臂单关节控制及 SDK 角度范围。
+- Mercury 中英文 API 文档补充 B1、X1 双臂固定串口及实例化示例。
 - Mercury 和 MercurySocket 设置末端波特率后自动发送 `tool_serial_ready()`（`0xB2`）并返回其结果，包括设置返回失败或超时的情况。
 - 将包版本更新为 `4.0.9b1+abx1`。
 
 #### 验证
 
+- `tests/mercury_joint_limits_test.py` 覆盖 J12 上限及 J11～J13 的单关节校验。
+- `tests/mercury_hand_pinch_test.py` 覆盖捏合接口及读取全部关节角度的夹爪 ID 传递。
+- 对照 `end_control.py` 核对中英文夹爪文档的方法名和签名，并标注当前 H100 的 ID 传递限制。
 - `tests/mercury_tool_config_test.py` 验证查询帧及配置响应解析。
 - `tests/mercury_motor_pause_test.py` 验证命令帧和单字节状态解析。
 - `tests/mercury_timeout_test.py` 覆盖超时边界、无效参数、协议帧和 CRC。

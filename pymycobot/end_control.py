@@ -178,7 +178,7 @@ class ThreeHand:
         )
 
     def get_hand_gripper_angles(self, gripper_id=14):
-        return self.__get_tool_fittings_value(FingerGripper.GET_HAND_ALL_ANGLES, gripper_id)
+        return self.__get_tool_fittings_value(FingerGripper.GET_HAND_ALL_ANGLES, gripper_id=gripper_id)
 
     def set_hand_gripper_torque(self, hand_id, torque, gripper_id=14):
         self.calibration_parameters(class_name=self.__class__.__name__, hand_id=hand_id, torque=torque)
@@ -379,7 +379,8 @@ class ThreeHand:
                 class_name=self.__class__.__name__, pinch_pose=pinch_pose, rank_mode=rank_mode
             )
             return self.__set_tool_fittings_value(
-                FingerGripper.SET_HAND_GRIPPER_PINCH_ACTION_SPEED_CONSORT, pinch_pose, rank_mode
+                FingerGripper.SET_HAND_GRIPPER_PINCH_ACTION_SPEED_CONSORT, pinch_pose, rank_mode,
+                gripper_id=gripper_id
             )
         else:
             self.calibration_parameters(
