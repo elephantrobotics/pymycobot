@@ -733,17 +733,20 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
             baud (int): baud rate
         """
         if self.__class__.__name__ in ["Mercury", "MercurySocket"]:
-            return self._mesg(ProtocolCode.TOOL_SERIAL_SET_BAUD, *baud.to_bytes(4, 'big'))
+            self._mesg(ProtocolCode.TOOL_SERIAL_SET_BAUD, *baud.to_bytes(4, 'big'))
+            return self.tool_serial_ready()
         return self._mesg(ProtocolCode.TOOL_SERIAL_SET_BAUD, baud)
 
-    def tool_serial_set_timeout(self, max_time):
-        """Set 485 timeout in milliseconds, default 30ms
+    def tool_serial_set_timeout(self, max_time=10000):
+        """Set 485 timeout in milliseconds.
 
         Args:
-            max_time (int): timeout
+            max_time (int): timeout; Mercury supports 1000 to 10000 ms, default 10000.
         """
         self.calibration_parameters(
             class_name=self.__class__.__name__, max_time=max_time)
+        if self.__class__.__name__ in ["Mercury", "MercurySocket"]:
+            return self._mesg(ProtocolCode.TOOL_SERIAL_SET_TIME_OUT, *max_time.to_bytes(2, 'big'))
         return self._mesg(ProtocolCode.TOOL_SERIAL_SET_TIME_OUT, max_time)
 
     def get_robot_status(self):

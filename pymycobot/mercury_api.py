@@ -123,6 +123,11 @@ class MercuryCommandGenerator(CloseLoop):
             else:
                 return valid_data[0]
         # print(data_len, valid_data)
+        if genre == ProtocolCode.GET_TOOL_485_BAUD_RATE_TIMEOUT:
+            if data_len != 6 or len(valid_data) != 6:
+                return None
+            return [int.from_bytes(valid_data[:4], byteorder='big'),
+                    int.from_bytes(valid_data[4:6], byteorder='big')]
         if genre == ProtocolCode.TOOL_SERIAL_READ_DATA:
             for i in range(data_len):
                 res.append(valid_data[i])
@@ -325,6 +330,9 @@ class MercuryCommandGenerator(CloseLoop):
             ProtocolCode.IS_PAUSED,  # TODO have bug: return b''
             ProtocolCode.IS_IN_POSITION,
             ProtocolCode.IS_MOVING,
+            ProtocolCode.IS_MOTOR_PAUSE,
+            ProtocolCode.TOOL_SERIAL_SET_BAUD,
+            ProtocolCode.TOOL_SERIAL_READY,
             ProtocolCode.IS_SERVO_ENABLE,
             ProtocolCode.IS_ALL_SERVO_ENABLE,
             ProtocolCode.GET_SERVO_DATA,
@@ -680,4 +688,12 @@ class MercuryCommandGenerator(CloseLoop):
             int: ``1`` when protection is enabled, otherwise ``0``.
         """
         return self._mesg(ProtocolCode.GET_ERROR_DETECT_MODE, has_reply=True)
+
+    def is_motor_pause(self):
+        """Read motor pause status: 1 paused (resumable), 0 not paused."""
+        return self._mesg(ProtocolCode.IS_MOTOR_PAUSE)
+
+    def get_tool_config(self):
+        """Get the tool 485 configuration as [baud rate, timeout in ms]."""
+        return self._mesg(ProtocolCode.GET_TOOL_485_BAUD_RATE_TIMEOUT, has_reply=True)
 

@@ -458,8 +458,8 @@ def calibration_parameters(**kwargs):
                     raise MercuryDataException(
                         "The parameter data_len data range only supports 1 ~ 45, but received {}".format(value))
             elif parameter == "max_time":
-                if value < 0:
-                    raise MercuryDataException("The parameter max_time must be greater than or equal to 0, but received {}".format(value))
+                if type(value) is not int or not 1000 <= value <= 10000:
+                    raise MercuryDataException("The parameter max_time must be an integer from 1000 to 10000 ms, but received {}".format(value))
             elif parameter == "limit_mode":
                 if value not in [1,2]:
                     raise MercuryDataException("The parameter {} only supports 1, 2, but received {}".format(parameter, value))

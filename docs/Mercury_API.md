@@ -203,6 +203,11 @@ print(mc.get_angles())
   - `0` - not paused
   - `-1` - error
 
+#### `is_motor_pause()`
+
+- **Function:** Read motor pause status.
+- **Return value:** `1` - paused and resumable with `resume()`; `0` - not paused.
+
 #### `resume()`
 
 - **function:** resume the robot movement and complete the previous command
@@ -648,11 +653,18 @@ print(mc.get_angles())
 #### `tool_serial_set_baud(baud)`
 
 - **function:** Set 485 baud rate, default 115200
+- **Note:** On Mercury, `tool_serial_ready()` is sent after the baud-setting command even when it returns failure or times out.
 - **Parameters**: baud (int): baud rate
-- **Return value:** NULL
+- **Return value:** Mercury returns the `tool_serial_ready()` result; this does not confirm that the baud-setting command succeeded.
 
 #### `tool_serial_set_timeout(max_time)`
 
-- **function:** Set 485 timeout in milliseconds, default 30ms
-- **Parameters**: max_time (int): timeout
+- **function:** Set the 485 timeout in milliseconds (default 10000 ms).
+- **Parameters**: max_time (int): timeout from 1000 to 10000 ms.
 - **Return value:** NULL
+
+
+#### `get_tool_config()`
+
+- **Function:** Read the tool 485 baud rate and timeout.
+- **Return value:** `[baud_rate, timeout_ms]`.

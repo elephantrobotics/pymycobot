@@ -6,17 +6,27 @@
 
 ### 2026-12-10
 
+#### 新增
+
+- Mercury 新增 `get_tool_config()`，读取末端 485 波特率和超时时间。
+- Mercury 新增 `is_motor_pause()`，读取电机暂停状态。
+
 #### 修复
 
+- Mercury 和 MercurySocket 的 `tool_serial_set_timeout()` 默认 10000 ms，校验 1000～10000 ms 并按高字节在前发送两字节超时值。
 - Mercury 和 MercurySocket 的 `tool_serial_set_baud()` 按高字节在前编码四字节波特率，修复大于 255 的波特率无法发送的问题。
 
 #### 变更
 
+- Mercury 和 MercurySocket 设置末端波特率后自动发送 `tool_serial_ready()`（`0xB2`）并返回其结果，包括设置返回失败或超时的情况。
 - 将包版本更新为 `4.0.9b1+abx1`。
 
 #### 验证
 
-- `tests/mercury_baud_test.py` 共 4 项通过，覆盖串口和 Socket 的波特率封包与 CRC。
+- `tests/mercury_tool_config_test.py` 验证查询帧及配置响应解析。
+- `tests/mercury_motor_pause_test.py` 验证命令帧和单字节状态解析。
+- `tests/mercury_timeout_test.py` 覆盖超时边界、无效参数、协议帧和 CRC。
+- `tests/mercury_baud_test.py` 覆盖串口和 Socket 的波特率、初始化命令顺序及 CRC。
 
 ### 2026-12-02
 
