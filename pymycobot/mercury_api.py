@@ -1,10 +1,12 @@
 # coding=utf-8
 
+import logging
+import sys
 import numpy as np
 
 from pymycobot.error import restrict_serial_port
 from pymycobot.common import ProtocolCode, FingerGripper
-from pymycobot.robot_info import _interpret_status_code
+from pymycobot.robot_info import _interpret_status_code, RobotStatusPro450Info
 from pymycobot.close_loop import CloseLoop
 from pymycobot.language import get_local_language
 
@@ -446,6 +448,8 @@ class MercuryCommandGenerator(CloseLoop):
                             res[i].append(error_id)
                     if res[i] == []:
                         res[i] = 0
+            if len(res) == 23:
+                self._describe_robot_status(res)
             return res
         elif genre == ProtocolCode.GET_MOTORS_RUN_ERR:
             for i in range(len(res)):
@@ -696,4 +700,45 @@ class MercuryCommandGenerator(CloseLoop):
     def get_tool_config(self):
         """Get the tool 485 configuration as [baud rate, timeout in ms]."""
         return self._mesg(ProtocolCode.GET_TOOL_485_BAUD_RATE_TIMEOUT, has_reply=True)
+
+    def _describe_robot_status(self, status):
+        """Print descriptions for the seven-joint, 23-field status format."""
+        chinese = self.language == "zh_CN"
+        info = RobotStatusPro450Info.error_info[self.language]
+        if status[0] == 1:
+            self._report_robot_status("机器人发生碰撞检测" if chinese else "Robot collision detected")
+        if status[1] == 1:
+            self._report_robot_status("机器人正在运动" if chinese else "Robot is moving")
+        for joint, value in enumerate(status[2:9], 1):
+            if value == 1:
+                self._report_robot_status("关节{}超限".format(joint) if chinese else "Joint {} limit exceeded".format(joint))
+        for offset, category in ((9, "motor_error"), (16, "comm_error")):
+            for joint, bits in enumerate(status[offset:offset + 7], 1):
+                if not isinstance(bits, list):
+                    continue
+                for bit in bits:
+                    description = info[category].get(bit, "未知错误位" if chinese else "Unknown error bit")
+                    label = ("电机异常" if category == "motor_error" else "通信异常") if chinese else ("motor error" if category == "motor_error" else "communication error")
+                    self._report_robot_status("J{} {} [{}]: {}".format(joint, label, bit, description))
+
+    def _report_robot_status(self, message):
+        """Log status while ensuring it appears once on the console."""
+        logger = self.log
+        console_enabled = False
+        current = logger
+        if logger.isEnabledFor(logging.INFO):
+            while current:
+                for handler in current.handlers:
+                    if (isinstance(handler, logging.StreamHandler)
+                            and not isinstance(handler, logging.FileHandler)
+                            and handler.level <= logging.INFO
+                            and handler.stream in (sys.stdout, sys.stderr, sys.__stdout__, sys.__stderr__)):
+                        console_enabled = True
+                        break
+                if not current.propagate:
+                    break
+                current = current.parent
+        logger.info(message)
+        if not console_enabled:
+            print(message)
 

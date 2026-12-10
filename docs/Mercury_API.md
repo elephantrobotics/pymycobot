@@ -52,7 +52,9 @@ print(right_arm.get_angles())
 #### `get_robot_status()`
 
 - **function:** Upper computer error security status
-- **Return value:** 0 - Normal. other - Robot triggered collision detection
+- **Return value:** A status list. The 23-field format contains collision and motion flags, J1–J7 limit flags, J1–J7 motor error bits, and J1–J7 communication error bits. Each error field is `0` or a list of bit numbers.
+- **Note:** For the 23-field format, collision, motion, limit and motor/communication error descriptions are printed; the original list is still returned. Other frame lengths retain their existing parsing.
+- **Logging:** Descriptions are also logged at INFO level. File output depends on logging configuration; when the SDK configures logging, `debug=True` creates a log file.
 
 #### `get_err_protect_status()`
 

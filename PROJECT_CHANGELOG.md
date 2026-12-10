@@ -21,6 +21,7 @@
 
 #### 变更
 
+- Mercury 的 `get_robot_status()` 对 23 项状态格式输出并记录碰撞、运动、关节限位及中英文电机／通信错误说明，保持原列表返回格式；日志文件由既有日志配置决定。
 - Mercury 中英文文档补充 X1 J11 下巴、J12 头颈和 J13 腰部的右臂单关节控制及 SDK 角度范围。
 - Mercury 中英文 API 文档补充 B1、X1 双臂固定串口及实例化示例。
 - Mercury 和 MercurySocket 设置末端波特率后自动发送 `tool_serial_ready()`（`0xB2`）并返回其结果，包括设置返回失败或超时的情况。
@@ -28,6 +29,7 @@
 
 #### 验证
 
+- `tests/mercury_robot_status_test.py` 覆盖状态说明、未知错误位、原始返回列表以及日志文件和控制台输出。
 - `tests/mercury_joint_limits_test.py` 覆盖 J12 上限及 J11～J13 的单关节校验。
 - `tests/mercury_hand_pinch_test.py` 覆盖捏合接口及读取全部关节角度的夹爪 ID 传递。
 - 对照 `end_control.py` 核对中英文夹爪文档的方法名和签名，并标注当前 H100 的 ID 传递限制。
