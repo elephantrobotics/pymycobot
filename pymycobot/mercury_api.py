@@ -95,6 +95,47 @@ class MercuryCommandGenerator(CloseLoop):
 
         return error_info
 
+    def _describe_robot_status(self, status):
+        """Print descriptions for the seven-joint, 23-field status format."""
+        chinese = self.language == "zh_CN"
+        info = RobotStatusPro450Info.error_info[self.language]
+        if status[0] == 1:
+            self._report_robot_status("机器人发生碰撞检测" if chinese else "Robot collision detected")
+        if status[1] == 1:
+            self._report_robot_status("机器人正在运动" if chinese else "Robot is moving")
+        for joint, value in enumerate(status[2:9], 1):
+            if value == 1:
+                self._report_robot_status("关节{}超限".format(joint) if chinese else "Joint {} limit exceeded".format(joint))
+        for offset, category in ((9, "motor_error"), (16, "comm_error")):
+            for joint, bits in enumerate(status[offset:offset + 7], 1):
+                if not isinstance(bits, list):
+                    continue
+                for bit in bits:
+                    description = info[category].get(bit, "未知错误位" if chinese else "Unknown error bit")
+                    label = ("电机异常" if category == "motor_error" else "通信异常") if chinese else ("motor error" if category == "motor_error" else "communication error")
+                    self._report_robot_status("J{} {} [{}]: {}".format(joint, label, bit, description))
+
+    def _report_robot_status(self, message):
+        """Log status while ensuring it appears once on the console."""
+        logger = self.log
+        console_enabled = False
+        current = logger
+        if logger.isEnabledFor(logging.INFO):
+            while current:
+                for handler in current.handlers:
+                    if (isinstance(handler, logging.StreamHandler)
+                            and not isinstance(handler, logging.FileHandler)
+                            and handler.level <= logging.INFO
+                            and handler.stream in (sys.stdout, sys.stderr, sys.__stdout__, sys.__stderr__)):
+                        console_enabled = True
+                        break
+                if not current.propagate:
+                    break
+                current = current.parent
+        logger.info(message)
+        if not console_enabled:
+            print(message)
+
     def _mesg(self, genre, *args, **kwargs):
         """
 
@@ -130,6 +171,10 @@ class MercuryCommandGenerator(CloseLoop):
                 return None
             return [int.from_bytes(valid_data[:4], byteorder='big'),
                     int.from_bytes(valid_data[4:6], byteorder='big')]
+        if genre == ProtocolCode.GET_SERIAL_BAUD and self.__class__.__name__ in ("Mercury", "MercurySocket"):
+            if data_len != 4 or len(valid_data) != 4:
+                return None
+            return int.from_bytes(valid_data, byteorder='big')
         if genre == ProtocolCode.TOOL_SERIAL_READ_DATA:
             for i in range(data_len):
                 res.append(valid_data[i])
@@ -701,44 +746,33 @@ class MercuryCommandGenerator(CloseLoop):
         """Get the tool 485 configuration as [baud rate, timeout in ms]."""
         return self._mesg(ProtocolCode.GET_TOOL_485_BAUD_RATE_TIMEOUT, has_reply=True)
 
-    def _describe_robot_status(self, status):
-        """Print descriptions for the seven-joint, 23-field status format."""
-        chinese = self.language == "zh_CN"
-        info = RobotStatusPro450Info.error_info[self.language]
-        if status[0] == 1:
-            self._report_robot_status("机器人发生碰撞检测" if chinese else "Robot collision detected")
-        if status[1] == 1:
-            self._report_robot_status("机器人正在运动" if chinese else "Robot is moving")
-        for joint, value in enumerate(status[2:9], 1):
-            if value == 1:
-                self._report_robot_status("关节{}超限".format(joint) if chinese else "Joint {} limit exceeded".format(joint))
-        for offset, category in ((9, "motor_error"), (16, "comm_error")):
-            for joint, bits in enumerate(status[offset:offset + 7], 1):
-                if not isinstance(bits, list):
-                    continue
-                for bit in bits:
-                    description = info[category].get(bit, "未知错误位" if chinese else "Unknown error bit")
-                    label = ("电机异常" if category == "motor_error" else "通信异常") if chinese else ("motor error" if category == "motor_error" else "communication error")
-                    self._report_robot_status("J{} {} [{}]: {}".format(joint, label, bit, description))
+    def get_serial_baud(self):
+        """Read the main serial baud rate, or None if no valid reply arrives."""
+        result = self._mesg(ProtocolCode.GET_SERIAL_BAUD)
+        return None if result in (0, 1) else result
+    def set_serial_baud(self, baud):
+        """Set, switch and verify the main serial baud rate.
 
-    def _report_robot_status(self, message):
-        """Log status while ensuring it appears once on the console."""
-        logger = self.log
-        console_enabled = False
-        current = logger
-        if logger.isEnabledFor(logging.INFO):
-            while current:
-                for handler in current.handlers:
-                    if (isinstance(handler, logging.StreamHandler)
-                            and not isinstance(handler, logging.FileHandler)
-                            and handler.level <= logging.INFO
-                            and handler.stream in (sys.stdout, sys.stderr, sys.__stdout__, sys.__stderr__)):
-                        console_enabled = True
-                        break
-                if not current.propagate:
-                    break
-                current = current.parent
-        logger.info(message)
-        if not console_enabled:
-            print(message)
+        Returns 1 after verification, or 0 if the device rejects the setting.
+        Raises RuntimeError if the connection or device state cannot be verified.
+        """
+        if self.__class__.__name__ != "Mercury":
+            raise NotImplementedError("Changing the main serial baud is only supported by Mercury serial connections")
+        self.calibration_parameters(class_name=self.__class__.__name__, serial_baud=baud)
+        try:
+            result = self._mesg(ProtocolCode.SET_SERIAL_BAUD, *baud.to_bytes(4, 'big'))
+            if result == 0:
+                return 0
+            if result != 1:
+                raise RuntimeError("No successful baud-setting reply")
+            self._serial_port.baudrate = baud
+            if self.get_serial_baud() != baud:
+                raise RuntimeError("Baud-rate readback did not match")
+            return 1
+        except Exception as exc:
+            raise RuntimeError(
+                "Serial baud change could not be confirmed; device and host "
+                "baud rates may differ. Close the connection and reconnect "
+                "using the old or requested baud rate ({}).".format(baud)
+            ) from exc
 

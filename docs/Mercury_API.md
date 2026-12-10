@@ -28,6 +28,18 @@ print(right_arm.get_angles())
 
 ### 1. System Status
 
+#### `set_serial_baud(baud)`
+
+- **Function:** Set the robot's main serial baud rate, then switch the local port and verify the readback. This is separate from tool 485 baud.
+- **Parameter:** `baud` (int): 115200, 230400, 460800, 921600 or 1000000. Invalid values raise `MercuryDataException`.
+- **Return value:** `1` on success; `0` if the device rejects the setting.
+- **Note:** Failed confirmation raises `RuntimeError`; reconnect at the old or requested baud rate. Avoid concurrent serial access during the change. Setting is not supported in Socket mode.
+
+#### `get_serial_baud()`
+
+- **Function:** Read the main communication serial baud rate using `Mercury` or `MercurySocket`.
+- **Return value:** Integer baud rate; `None` or `-1` may be returned if no valid reply is received.
+
 #### `get_system_version()`
 
 - **function：** get system version

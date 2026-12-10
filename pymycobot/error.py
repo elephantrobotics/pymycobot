@@ -420,6 +420,10 @@ def calibration_parameters(**kwargs):
                 serial_port = kwargs.get('serial_port', None)
                 check_coords(parameter, value, robot_limit, class_name, MercuryDataException, serial_port)
 
+            elif parameter == 'serial_baud':
+                allowed = (115200, 230400, 460800, 921600, 1000000)
+                if type(value) is not int or value not in allowed:
+                    raise MercuryDataException("serial_baud must be one of {}, but received {}".format(allowed, value))
             elif parameter == 'speed':
                 if not 1 <= value <= 100:
                     raise MercuryDataException(
