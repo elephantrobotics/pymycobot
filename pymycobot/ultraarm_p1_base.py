@@ -5,7 +5,6 @@ This module controls the robotic arm movements.
 Author: Wang Weijian
 Date: 2026-06-01
 """
-import locale
 import logging
 import re
 import threading
@@ -16,6 +15,7 @@ from pymycobot.error import calibration_parameters, ultraArmP1DataException
 from pymycobot.log import setup_logging
 from pymycobot.robot_info import UltraArmP1RobotInfo
 from pymycobot.ultraarm_p1_internal import UltraArmP1InternalMixin
+from pymycobot.language import get_local_language
 
 
 class UltraArmP1Base(UltraArmP1InternalMixin):
@@ -44,9 +44,7 @@ class UltraArmP1Base(UltraArmP1InternalMixin):
         self.log = logging.getLogger(__name__)
         self.calibration_parameters = calibration_parameters
         self.lock = threading.Lock()
-        self.language, _ = locale.getdefaultlocale()
-        if self.language not in ["zh_CN", "en_US"]:
-            self.language = "en_US"
+        self.language = get_local_language()
 
         self._queue_blocked = False
         self._queue_invalid = False
@@ -2050,8 +2048,8 @@ class UltraArmP1Base(UltraArmP1InternalMixin):
         self.calibration_parameters(class_name=self.__class__.__name__, joint_number=joint_id, threshold_value=threshold)
         with self.lock:
             command = ProtocolCode.SET_COLLISION_THRESHOLD_P1
-            command += f"J {str(joint_id)}"
-            command += f"P {str(threshold)}"
+            command += f" J{str(joint_id)}"
+            command += f" P{str(threshold)}"
             self._send_command(command)
             return self._response(_async=True, is_set=True)
 

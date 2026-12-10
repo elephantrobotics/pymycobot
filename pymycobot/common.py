@@ -6,10 +6,10 @@ import struct
 import logging
 import sys
 import platform
-import locale
 
 import serial
 from pymycobot.robot_info import Robot320Info
+from pymycobot.language import get_local_language
 
 from pymycobot.log import setup_logging
 from pymycobot.error import calibration_parameters
@@ -165,6 +165,8 @@ class ProtocolCode(object):
     JOG_INCREMENT_BASE_COORD = 0x37
     InitGripper = 0x38
     SetGripperProtectCurrent = 0x39
+    PRO450_SET_MACHINE_VERSION = 0x38
+    PRO450_GET_MACHINE_VERSION = 0x39
     GET_FUSION_PARAMETERS = 0x4e
     SET_FUSION_PARAMETERS = 0x4f
 
@@ -930,9 +932,7 @@ class DataProcessor(object):
                 error_key = "servo_error"
             if error_key is not None:
                 robot_320_info = Robot320Info.error_info
-                locale_lang = locale.getdefaultlocale()[0]
-                if locale_lang not in ["zh_CN", "en_US"]:
-                    locale_lang = "en_US"
+                locale_lang = get_local_language()
                 # for i in range(len(res)):
                 #     if res[i] != 0:
                 #         data_bin = bin(res[i])[2:]
@@ -999,9 +999,7 @@ class DataProcessor(object):
                 error_key = "read_next_error"
             if error_key is not None:
                 robot_320_info = Robot320Info.error_info
-                locale_lang = locale.getdefaultlocale()[0]
-                if locale_lang not in ["zh_CN", "en_US"]:
-                    locale_lang = "en_US"
+                locale_lang = get_local_language()
                 for i in range(len(res)):
                     val = res[i]
                     error_list = []
@@ -1227,6 +1225,7 @@ def write(self, command, method=None):
             self._serial_port.write(command)
         except serial.SerialException as e:
             self.log.error(f"Serial port error: {e}")
+            raise
 
         # self._serial_port.write(command)
         # self._serial_port.flush()

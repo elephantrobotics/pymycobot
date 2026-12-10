@@ -60,6 +60,19 @@ print(mc.get_angles())
 - **function：** get system version
 - **Return value：** system version
 
+#### `get_machine_version()`
+
+- **Firmware requirement**: Main controller firmware 2.0 or later.
+- **Function**: Read the machine structure version directly. The command remains available when the controller reports a communication or machine fault and can still respond.
+- **Return value**: `1` for legacy structure 1.0 (the firmware default when unconfigured), `2` for new structure 2.0, or `-1` when controller firmware is below 2.0, firmware version is unknown, or the response is missing or invalid. A successful read updates the instance's J5 limits.
+
+#### `set_machine_version(version)`
+
+- **Firmware requirement**: Main controller firmware 2.0 or later.
+- **Parameter**: Integer `1` or `2`, matching the machine's physical structure.
+- **Return value**: Setting a different structure returns `1` or `2` and updates the instance's J5 limits. Setting the current structure again returns `0` and keeps the instance limits unchanged. Firmware below 2.0, an unknown firmware version, or a missing or invalid response returns `-1`. The SDK does not send a machine version command when firmware is unsupported or unknown. For a missing or invalid response, it attempts to read back the structure up to three times and falls back to legacy limits if all attempts fail.
+- **Persistence**: The firmware stores the structure in `machine_model.bin` across power cycles. After successfully switching to a different structure, the SDK prints and records a warning that the machine must be identified again. Repeat the firmware's identification procedure after a system update as well.
+
 #### `get_modified_version()`
 
 - **function：** Read the revision number, for internal use only
@@ -148,7 +161,7 @@ print(mc.get_angles())
 - **Function:** Set the debug logging mode for the current robot.
 
 - **Parameters:**
-  - `log_state`: `int`, debug log state (0 to 7)
+  - `log_state`: `int`, Range 0 ~ 255.
     - `0`: Do not log any debug logs
     - `1`: General debug log only (_debug.log)
     - `2`: Motion-related log only (_move.log)
@@ -271,6 +284,32 @@ print(mc.get_angles())
 
 ### 4.MDI Mode And Operation
 
+Motion APIs (such as `send_angles` / `send_coords` / `go_home`) support three wait modes, controlled by `_async` and `set_limit_switch(2, state)`:
+
+| Mode | How to enable | Behavior | When it returns |
+| ---- | ------------- | -------- | --------------- |
+| Fully open-loop | `_async=True` | Send the motion command only; wait for no reply | Returns `1` immediately |
+| First-level closed-loop | `set_limit_switch(2, 0)` + sync call (`_async=False`) | Wait for the communication handshake (`FF 01` on the same command) | Returns after handshake (usually `1`) |
+| Full closed-loop | Default, or `set_limit_switch(2, 1)` + sync call | After handshake, wait for in-position feedback (`0x5B`) | Returns after in-position |
+
+Notes:
+
+- Default `sync_mode=True`, so sync calls use full closed-loop.
+- `_async=True` is always fully open-loop and ignores `set_limit_switch(2, …)`.
+- `set_limit_switch(2, 0/1)` only affects whether sync calls wait for in-position. Debug logs may still show a later `0x5B` frame; that does not mean the API is still blocking.
+
+#### `set_limit_switch(limit_mode, state)`
+
+- **Function**: Set the motion sync-wait switch (Python-side `sync_mode`)
+- **Parameters**:
+  - `limit_mode` (`int`): `2` means the sync-control switch (this section covers that usage)
+  - `state` (`int`):
+    - `0`: Disable full sync wait → sync motion waits only for first-level closed-loop (handshake)
+    - `1`: Enable full sync wait → sync motion waits for in-position (full closed-loop)
+- **Examples**:
+  - `set_limit_switch(2, 0)`: first-level closed-loop
+  - `set_limit_switch(2, 1)`: full closed-loop (same as default)
+
 #### `set_control_mode(mode)`
 
 - **Function**: Set the robot motion mode
@@ -297,7 +336,7 @@ print(mc.get_angles())
 - **Parameters**： `joint_id` (int): 1 ~ 6
 - **Return value:** `float`, single joint angle
 
-#### `send_angle(id, degree, speed)`
+#### `send_angle(id, degree, speed, _async=False)`
 
 - **function:** send one degree of joint to robot arm
 - **Parameters:**
@@ -309,24 +348,28 @@ print(mc.get_angles())
     | 2 | -125 ~ 125 |
     | 3 | -154 ~ 154 |
     | 4 | -162 ~ 162 |
-    | 5 | -162 ~ 162 |
+    | 5 | Legacy: -162 ~ 162; new structure: -252 ~ 72 |
     | 6 | -165 ~ 165 |
 
   - `speed`：the speed and range of the robotic arm's movement 1~100
+  - `_async` (`bool`): whether to run asynchronously, default `False`. See the three wait modes at the start of this section.
 
-#### `send_angles(angles, speed)`
+  > During `Pro450Client` initialization, firmware below 1.4 uses the legacy J5 range. Firmware at least 1.4 but below 2.0 uses the new range. Firmware 2.0 and later uses the result of `get_machine_version()`. Each required query is attempted up to three times. If it yields no valid version, the SDK uses the legacy J5 range.
+
+#### `send_angles(angles, speed, _async=False)`
 
 - **function：** Send all angles to all joints of the robotic arm
 - **Parameters:**
   - `angles`: a list of degree value(`List[float]`), length 6
   - `speed`: (`int`) 1 ~ 100
+  - `_async` (`bool`): whether to run asynchronously, default `False`. See the three wait modes at the start of this section.
 
 #### `get_coords()`
 
 - **function:** Obtain robot arm coordinates from a base based coordinate system
 - **Return value:** a float list of coord:[x, y, z, rx, ry, rz]
 
-#### `send_coord(id, coord, speed)`
+#### `send_coord(id, coord, speed, _async=False)`
 
 - **function:** send one coord to robot arm
 - **Parameters:**
@@ -341,13 +384,22 @@ print(mc.get_angles())
     | ry | -180 ~ 180 |
     | rz | -180 ~ 180 |
   - `speed`: (`int`) 1-100
+  - `_async` (`bool`): whether to run asynchronously, default `False`. See the three wait modes at the start of this section.
 
-#### `send_coords(coords, speed, mode)`
+#### `send_coords(coords, speed, _async=False)`
 
 - **function:**: Send overall coordinates and posture to move the head of the robotic arm from its original point to your specified point
 - **Parameters:**
   - coords: ： a list of coords value `[x,y,z,rx,ry,rz]`,length6
   - speed`(int)`: 1 ~ 100
+  - `_async` (`bool`): whether to run asynchronously, default `False`. See the three wait modes at the start of this section.
+
+#### `go_home(speed=20, _async=False)`
+
+- **Function:** Move the arm to the zero position (equivalent to `send_angles([0,0,0,0,0,0], speed, _async)`)
+- **Parameters:**
+  - `speed` (`int`): 1 ~ 100, default 20
+  - `_async` (`bool`): whether to run asynchronously, default `False`. See the three wait modes at the start of this section.
 
 #### `pause(deceleration=0)`
 
@@ -777,6 +829,14 @@ print(mc.get_angles())
 - **Parameters:**
   - `main_version (str)`: Major and minor version numbers, e.g. `1.1`
   - `modified_version (int)`: Modified version number, range 0 to 255, default is 0
+
+#### `update_screen_firmware(firmware_path, timeout=75)`
+
+- **Function:** Uploads and flashes 450 screen firmware through the RK system backend.
+- **Parameters:**
+  - `firmware_path (str)`: Firmware file path. The filename must use the `450_Screen_Vx.y.z.bin` format, for example `450_Screen_V2.0.4.bin`. The version is parsed automatically from the filename.
+  - `timeout (int | float)`: HTTP request timeout in seconds; defaults to 75.
+- **Return Value:** The flashed screen firmware version returned by the backend.
 
 #### `set_tool_serial_baud_rate(baud_rate=115200)`
 

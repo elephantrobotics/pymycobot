@@ -242,6 +242,7 @@ def _interpret_status_code(language, status_code):
             6: "错误：关节6临近限位，",
             7: "错误：关节7临近限位，",
             8: "提示：设置运动模式结束。",
+            9: "错误：急停被按下",
             10: "提示：运动缓停结束。",
             11: "提示：运动急停结束。",
             32: "错误：坐标无解，请检查机器人手臂跨度是否接近极限。",
@@ -323,6 +324,7 @@ def _interpret_status_code(language, status_code):
             6: "Error: Joint 6 proximity limit.",
             7: "Tip: Joint 7 proximity limit.",
             8: "Error: Setting sports mode has ended.",
+            9: "Error: Emergency stop pressed",
             10: "Tip: Motion slow stop is over.",
             11: "Tip: Motion emergency stop is over.",
             32: "ERROR: Invkinematics no solution, please check if the robot arm span approach limit.",
@@ -614,6 +616,15 @@ class RobotLimit:
             "coord_id": (1, 2, 3, 4, 5, 6),
             "angles_min": [-162, -125, -154, -162, -162, -165],
             "angles_max": [162, 125, 154, 162, 162, 165],
+            "coords_min": [-474, -474, -180, -180, -180, -180],
+            "coords_max": [474, 474, 677, 180, 180, 180]
+        },
+        "Pro450ClientNew": {
+            "joint_id": [1, 2, 3, 4, 5, 6],
+            "servo_id": [1, 2, 3, 4, 5, 6],
+            "coord_id": (1, 2, 3, 4, 5, 6),
+            "angles_min": [-162, -125, -154, -162, -252, -165],
+            "angles_max": [162, 125, 154, 162, 72, 165],
             "coords_min": [-474, -474, -180, -180, -180, -180],
             "coords_max": [474, 474, 677, 180, 180, 180]
         },

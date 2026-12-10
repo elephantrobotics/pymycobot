@@ -1,4 +1,7 @@
-from pymycobot.common import ProtocolCode, read
+import pytest
+import serial
+
+from pymycobot.common import ProtocolCode, read, write
 
 
 class FakeSerial:
@@ -10,8 +13,14 @@ class FakeSerial:
 
 
 class FakeLogger:
+    def __init__(self):
+        self.errors = []
+
     def debug(self, _message):
         pass
+
+    def error(self, message):
+        self.errors.append(message)
 
 
 class FakeReader:
@@ -32,3 +41,26 @@ def test_read_returns_complete_frame():
     assert read(reader, ProtocolCode.IS_IN_POSITION, timeout=0.001) == (
         b"\xfe\xfe\x03\x2a\x00\xfa"
     )
+
+
+class FailingSerial:
+    def isOpen(self):
+        return True
+
+    def write(self, _command):
+        raise serial.SerialException("connection lost")
+
+
+class FakeWriter:
+    def __init__(self):
+        self._serial_port = FailingSerial()
+        self.log = FakeLogger()
+
+
+def test_write_propagates_serial_exception_after_logging():
+    writer = FakeWriter()
+
+    with pytest.raises(serial.SerialException, match="connection lost"):
+        write(writer, [0xFE, 0xFE, 0x02, 0x10, 0xFA])
+
+    assert writer.log.errors == ["Serial port error: connection lost"]

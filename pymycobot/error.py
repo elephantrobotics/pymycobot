@@ -1962,7 +1962,7 @@ def calibration_parameters(**kwargs):
                 for color in value:
                     if not 0 <= color <= 255:
                         raise ValueError(f"The color not right, should be 0 ~ 255, but received {color}.")
-    elif class_name in ["Pro450Client"]:
+    elif class_name in ["Pro450Client", "Pro450ClientNew"]:
         for parameter in parameter_list[1:]:
             value = kwargs.get(parameter, None)
             value_type = type(value)
@@ -1977,8 +1977,12 @@ def calibration_parameters(**kwargs):
                 check_value_type(parameter, value_type, MyCobotPro450DataException, int)
                 if value not in [0, 1, 2, 3, 4]:
                     raise MyCobotPro450DataException("The parameter {} only supports 0 ~ 4, but received {}".format(parameter, value))
+            elif parameter == "machine_version":
+                check_0_or_1(parameter, value, [1, 2], value_type, MyCobotPro450DataException, int)
             elif parameter in ['log_state']:
-                check_0_or_1(parameter, value, list(range(0, 8)), value_type, MyCobotPro450DataException, int)
+                check_value_type(parameter, value_type, MyCobotPro450DataException, int)
+                if value < 0 or value > 255:
+                    raise MyCobotPro450DataException("The parameter {} only supports 0 ~ 255, but received {}".format(parameter, value))
             elif parameter in ['max_acc']:
                 check_value_type(parameter, value_type, MyCobotPro450DataException, int)
                 mode = kwargs.get('mode', None)
@@ -2146,6 +2150,29 @@ def calibration_parameters(**kwargs):
                 if float(value) < 1.0:
                     raise MyCobotPro450DataException(
                         f"Version must be >= 1.0, but received '{value}'")
+            elif parameter == "screen_firmware_path":
+                check_value_type(parameter, value_type, MyCobotPro450DataException, str)
+                if not os.path.isfile(value):
+                    raise MyCobotPro450DataException(
+                        "Screen firmware file does not exist: {}".format(value)
+                    )
+                filename = os.path.basename(value)
+                if not re.fullmatch(r"450_Screen_V\d+\.\d+\.\d+\.bin", filename):
+                    raise MyCobotPro450DataException(
+                        "Screen firmware filename must match "
+                        "'450_Screen_Vx.y.z.bin', but received '{}'".format(
+                            filename
+                        )
+                    )
+            elif parameter == "screen_firmware_timeout":
+                check_value_type(
+                    parameter, value_type, MyCobotPro450DataException, (int, float)
+                )
+                if value <= 0:
+                    raise MyCobotPro450DataException(
+                        "Screen firmware timeout must be greater than 0, but "
+                        "received {}".format(value)
+                    )
             elif parameter in ["tool_modified_version"]:
                 check_value_type(parameter, value_type, MyCobotPro450DataException, int)
                 if value < 0 or value > 255:

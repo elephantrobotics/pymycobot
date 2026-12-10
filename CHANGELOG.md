@@ -1,11 +1,27 @@
 # ChangeLog for pymycobot
 
-## Unreleased
+## v4.0.8 (2026-12-03)
 
-- Fixed serial response parsing when a read timeout occurs after a partial frame
-  header, allowing the existing request retry flow to handle the missing frame.
-- Added FakeSerial regression coverage for partial-header timeouts and complete
-  response frames.
+### Added
+- Added ultraArm P1 Python APIs, including motion control, pause/resume, acceleration, encoder data update, sensor access, SN/device information, Bluetooth/Socket communication, firmware-related functions, and more.
+- Added Pro450 APIs for setting and reading machine structure version, and screen firmware update support.
+- Added MyCobot 280 UNOQ handle-control and server-side examples.
+- Added Mercury X1 exception-protection switch read/write APIs.
+- Added myAGV Pro related API capabilities and Bluetooth communication improvements.
+
+### Changed
+- Pro450 now selects J5 software limits based on controller/structure version, supporting both old and new mechanical structures.
+- Optimized Pro450 closed-loop motion behavior, timeout handling, and documentation.
+- Updated ultraArm P340 J1 joint range.
+- Improved multilingual environment detection and removed dependence on deprecated Python locale APIs.
+- Updated documentation for Pro450, ultraArm P1/P340, Mercury, and MyCobot 280.
+
+### Fixed
+- Fixed cases where serial write exceptions could be logged but silently ignored.
+- Fixed Pro450 behavior that could repeatedly send motion-status commands after power-down.
+- Fixed Mercury A1 Socket response forwarding and force-controlled gripper calibration waiting.
+- Fixed ultraArm P1 SN parsing/validation, collision reporting, calibration status checking, and selected sensor/API response parsing issues.
+- Fixed compatibility issues in selected MyCobot 280, 320 gripper, myAGV Pro, and Mercury interfaces.
 
 ## v4.0.7  (2026-9-5)
 
