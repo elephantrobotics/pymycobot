@@ -21,6 +21,7 @@
 
 #### 变更
 
+- Pro450 调试日志接口说明按协议补充 bit3、bit4、组合值和日志目录，修正 `7` 为全部日志的描述。
 - Mercury 的 `get_robot_status()` 对 23 项状态格式输出并记录碰撞、运动、关节限位及中英文电机／通信错误说明，保持原列表返回格式；日志文件由既有日志配置决定。
 - Mercury 中英文文档补充 X1 J11 下巴、J12 头颈和 J13 腰部的右臂单关节控制及 SDK 角度范围。
 - Mercury 中英文 API 文档补充 B1、X1 双臂固定串口及实例化示例。
@@ -29,6 +30,7 @@
 
 #### 验证
 
+- 对照协议第一张截图核对 Pro450 debug 日志位定义、组合示例和默认日志说明；`git diff --check` 通过。
 - `tests/mercury_robot_status_test.py` 覆盖状态说明、未知错误位、原始返回列表以及日志文件和控制台输出。
 - `tests/mercury_joint_limits_test.py` 覆盖 J12 上限及 J11～J13 的单关节校验。
 - `tests/mercury_hand_pinch_test.py` 覆盖捏合接口及读取全部关节角度的夹爪 ID 传递。
