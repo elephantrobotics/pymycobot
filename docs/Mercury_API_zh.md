@@ -6,6 +6,8 @@
 
 使用以下接口前，请根据机型创建实例。
 
+接口等待回复超时或未收到有效数据时通常返回 `-1`；串口或 Socket 发送异常仍会抛出异常。
+
 **Mercury A1（单臂）：**
 
 ```python
@@ -39,7 +41,7 @@ print(right_arm.get_angles())
 #### `get_serial_baud()`
 
 - **功能：** 读取机械臂主通信串口波特率，适用于 `Mercury` 串口和 `MercurySocket` 连接。
-- **返回值：** 波特率整数；未收到有效回复时可能返回 `None` 或 `-1`。
+- **返回值：** 波特率整数；未收到有效回复时返回 `-1`。
 
 #### `get_system_version()`
 
@@ -415,7 +417,7 @@ print(right_arm.get_angles())
   - `value`：寄存器值，范围取决于地址
   - `has_return`：默认 False
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 | 功能 | `gripper_address` | `value` |
 | --- | --- | --- |
@@ -437,7 +439,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `gripper_address`：要读取的寄存器地址，常用地址见下表。
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 | 功能 | `gripper_address` | 返回内容 |
 | --- | --- | --- |
@@ -460,7 +462,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `gripper_angle`：角度，范围 0～100
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_pro_gripper_angle(gripper_id=14)`
 
@@ -468,7 +470,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_pro_gripper_open(gripper_id=14)`
 
@@ -476,7 +478,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `set_pro_gripper_close(gripper_id=14)`
 
@@ -484,7 +486,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `set_pro_gripper_calibration(gripper_id=14)`
 
@@ -492,7 +494,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_pro_gripper_status(gripper_id=14)`
 
@@ -500,7 +502,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_pro_gripper_torque(torque, gripper_id=14)`
 
@@ -509,7 +511,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `torque`：力矩，范围 0～100
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_pro_gripper_torque(gripper_id=14)`
 
@@ -517,7 +519,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_pro_gripper_speed(speed, gripper_id=14)`
 
@@ -526,7 +528,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `speed`：速度，范围 1～100
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_pro_gripper_speed(gripper_id=14)`
 
@@ -534,7 +536,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_pro_gripper_abs_angle(angle, gripper_id=14)`
 
@@ -543,7 +545,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `angle`：角度，范围 0～100
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `set_pro_gripper_pause(gripper_id=14)`
 
@@ -551,7 +553,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `set_pro_gripper_resume(gripper_id=14)`
 
@@ -559,7 +561,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `set_pro_gripper_stop(gripper_id=14)`
 
@@ -567,7 +569,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 
 
@@ -579,7 +581,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `get_hand_firmware_minor_version(gripper_id=14)`
 
@@ -587,7 +589,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_id(new_hand_id, gripper_id=14)`
 
@@ -596,7 +598,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `new_hand_id`：新夹爪 ID，范围 1～254
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_gripper_id(gripper_id=14)`
 
@@ -604,7 +606,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_angle(hand_id, gripper_angle, gripper_id=14)`
 
@@ -614,7 +616,7 @@ print(right_arm.get_angles())
   - `hand_id`：关节编号，范围 1～6
   - `gripper_angle`：角度，范围 0～100
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_gripper_angle(hand_id, gripper_id=14)`
 
@@ -623,7 +625,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `hand_id`：关节编号，范围 1～6
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_angles(angles, speed, gripper_id=14)`
 
@@ -633,7 +635,7 @@ print(right_arm.get_angles())
   - `angles`：六个角度的列表，每项为 0～100 的整数
   - `speed`：速度，范围 1～100
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_gripper_angles(gripper_id=14)`
 
@@ -641,7 +643,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_torque(hand_id, torque, gripper_id=14)`
 
@@ -651,7 +653,7 @@ print(right_arm.get_angles())
   - `hand_id`：关节编号，范围 1～6
   - `torque`：力矩，范围 0～100
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_gripper_torque(hand_id, gripper_id=14)`
 
@@ -660,7 +662,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `hand_id`：关节编号，范围 1～6
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_calibrate(hand_id, gripper_id=14)`
 
@@ -669,7 +671,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `hand_id`：关节编号，范围 1～6
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_gripper_status(gripper_id=14)`
 
@@ -677,7 +679,7 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_enabled(flag, gripper_id=14)`
 
@@ -686,7 +688,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `flag`：使能状态，0 或 1
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `set_hand_gripper_speed(hand_id, speed, gripper_id=14)`
 
@@ -696,7 +698,7 @@ print(right_arm.get_angles())
   - `hand_id`：关节编号，范围 1～6
   - `speed`：速度，范围 1～100
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_gripper_default_speed(hand_id, gripper_id=14)`
 
@@ -705,7 +707,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `hand_id`：关节编号，范围 1～6
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_p(hand_id, value, gripper_id=14)`
 
@@ -715,7 +717,7 @@ print(right_arm.get_angles())
   - `hand_id`：关节编号，范围 1～6
   - `value`：参数值，范围 0～254
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_gripper_p(hand_id, gripper_id=14)`
 
@@ -724,7 +726,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `hand_id`：关节编号，范围 1～6
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_i(hand_id, value, gripper_id=14)`
 
@@ -734,7 +736,7 @@ print(right_arm.get_angles())
   - `hand_id`：关节编号，范围 1～6
   - `value`：参数值，范围 0～254
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_gripper_i(hand_id, gripper_id=14)`
 
@@ -743,7 +745,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `hand_id`：关节编号，范围 1～6
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_d(hand_id, value, gripper_id=14)`
 
@@ -753,7 +755,7 @@ print(right_arm.get_angles())
   - `hand_id`：关节编号，范围 1～6
   - `value`：参数值，范围 0～254
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_gripper_d(hand_id, gripper_id=14)`
 
@@ -762,7 +764,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `hand_id`：关节编号，范围 1～6
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_min_pressure(hand_id, value, gripper_id=14)`
 
@@ -772,7 +774,7 @@ print(right_arm.get_angles())
   - `hand_id`：关节编号，范围 1～6
   - `value`：参数值，范围 0～254
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_gripper_min_pressure(hand_id, gripper_id=14)`
 
@@ -781,7 +783,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `hand_id`：关节编号，范围 1～6
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_clockwise(hand_id, value, gripper_id=14)`
 
@@ -791,7 +793,7 @@ print(right_arm.get_angles())
   - `hand_id`：关节编号，范围 1～6
   - `value`：参数值，范围 0～16
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_gripper_clockwise(hand_id, gripper_id=14)`
 
@@ -800,7 +802,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `hand_id`：关节编号，范围 1～6
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_counterclockwise(hand_id, value, gripper_id=14)`
 
@@ -810,7 +812,7 @@ print(right_arm.get_angles())
   - `hand_id`：关节编号，范围 1～6
   - `value`：参数值，范围 0～16
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_gripper_counterclockwise(hand_id, gripper_id=14)`
 
@@ -819,7 +821,7 @@ print(right_arm.get_angles())
 - **参数：**
   - `hand_id`：关节编号，范围 1～6
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。
 
 #### `set_hand_gripper_pinch_action_speed_consort(pinch_pose, rank_mode, idle_flag=None, gripper_id=14)`
 
@@ -830,7 +832,7 @@ print(right_arm.get_angles())
   - `rank_mode`：闭合等级，范围 0～5
   - `idle_flag`：默认 None；为 1 时空闲手指可自由操作
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备命令执行结果；超时可能返回 None。
+- **返回值：** 设备命令执行结果；超时返回 `-1`。
 
 #### `get_hand_model(gripper_id=14)`
 
@@ -838,4 +840,4 @@ print(right_arm.get_angles())
 
 - **参数：**
   - `gripper_id`：夹爪 ID，默认 14，范围 1～254
-- **返回值：** 设备读取结果；超时可能返回 None。
+- **返回值：** 设备读取结果；超时返回 `-1`。

@@ -93,7 +93,7 @@ def test_socket_rejects_serial_baud_setter():
 def test_get_baud_does_not_treat_ack_as_baud(robot_class):
     robot = object.__new__(robot_class)
     robot._mesg = Mock(return_value=1)
-    assert robot.get_serial_baud() is None
+    assert robot.get_serial_baud() == -1
 
 
 @pytest.mark.parametrize("sync_mode", [True, False])

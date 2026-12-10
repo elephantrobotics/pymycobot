@@ -155,7 +155,7 @@ class MercuryCommandGenerator(CloseLoop):
         elif isinstance(return_data, int):
             return return_data
         else:
-            return None
+            return -1
         res = []
         hand_address = None
         if genre == ProtocolCode.MERCURY_GET_TOQUE_GRIPPER:
@@ -168,12 +168,12 @@ class MercuryCommandGenerator(CloseLoop):
         # print(data_len, valid_data)
         if genre == ProtocolCode.GET_TOOL_485_BAUD_RATE_TIMEOUT:
             if data_len != 6 or len(valid_data) != 6:
-                return None
+                return -1
             return [int.from_bytes(valid_data[:4], byteorder='big'),
                     int.from_bytes(valid_data[4:6], byteorder='big')]
         if genre == ProtocolCode.GET_SERIAL_BAUD and self.__class__.__name__ in ("Mercury", "MercurySocket"):
             if data_len != 4 or len(valid_data) != 4:
-                return None
+                return -1
             return int.from_bytes(valid_data, byteorder='big')
         if genre == ProtocolCode.TOOL_SERIAL_READ_DATA:
             for i in range(data_len):
@@ -368,7 +368,7 @@ class MercuryCommandGenerator(CloseLoop):
                     res.append(0xFF & data1 if data1 < 0 else data1)
             res.append(self._decode_int8(valid_data))
         if res == []:
-            return None
+            return -1
         if genre in [
             ProtocolCode.ROBOT_VERSION,
             ProtocolCode.GET_ROBOT_ID,
@@ -747,9 +747,9 @@ class MercuryCommandGenerator(CloseLoop):
         return self._mesg(ProtocolCode.GET_TOOL_485_BAUD_RATE_TIMEOUT, has_reply=True)
 
     def get_serial_baud(self):
-        """Read the main serial baud rate, or None if no valid reply arrives."""
+        """Read the main serial baud rate, or -1 if no valid reply arrives."""
         result = self._mesg(ProtocolCode.GET_SERIAL_BAUD)
-        return None if result in (0, 1) else result
+        return -1 if result is None or result in (0, 1) else result
     def set_serial_baud(self, baud):
         """Set, switch and verify the main serial baud rate.
 

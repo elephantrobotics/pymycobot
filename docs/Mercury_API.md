@@ -4,6 +4,8 @@
 
 Create a `Mercury` instance for the robot model before calling the API.
 
+Interfaces normally return `-1` when a reply times out or no valid data is received. Serial or socket send errors still raise exceptions.
+
 **Mercury A1 (single arm):**
 
 ```python
@@ -38,7 +40,7 @@ print(right_arm.get_angles())
 #### `get_serial_baud()`
 
 - **Function:** Read the main communication serial baud rate using `Mercury` or `MercurySocket`.
-- **Return value:** Integer baud rate; `None` or `-1` may be returned if no valid reply is received.
+- **Return value:** Integer baud rate; `-1` if no valid reply is received.
 
 #### `get_system_version()`
 
@@ -712,7 +714,7 @@ print(right_arm.get_angles())
   - `value`: register value; range depends on address
   - `has_return`: defaults to False
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 | Function | `gripper_address` | `value` |
 | --- | --- | --- |
@@ -734,7 +736,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `gripper_address`: register address; common addresses are listed below.
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 | Function | `gripper_address` | Returned value |
 | --- | --- | --- |
@@ -757,7 +759,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `gripper_angle`: angle, range 0–100
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_pro_gripper_angle(gripper_id=14)`
 
@@ -765,7 +767,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_pro_gripper_open(gripper_id=14)`
 
@@ -773,7 +775,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `set_pro_gripper_close(gripper_id=14)`
 
@@ -781,7 +783,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `set_pro_gripper_calibration(gripper_id=14)`
 
@@ -789,7 +791,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_pro_gripper_status(gripper_id=14)`
 
@@ -797,7 +799,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_pro_gripper_torque(torque, gripper_id=14)`
 
@@ -806,7 +808,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `torque`: torque, range 0–100
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_pro_gripper_torque(gripper_id=14)`
 
@@ -814,7 +816,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_pro_gripper_speed(speed, gripper_id=14)`
 
@@ -823,7 +825,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `speed`: speed, range 1–100
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_pro_gripper_speed(gripper_id=14)`
 
@@ -831,7 +833,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_pro_gripper_abs_angle(angle, gripper_id=14)`
 
@@ -840,7 +842,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `angle`: angle, range 0–100
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `set_pro_gripper_pause(gripper_id=14)`
 
@@ -848,7 +850,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `set_pro_gripper_resume(gripper_id=14)`
 
@@ -856,7 +858,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `set_pro_gripper_stop(gripper_id=14)`
 
@@ -864,7 +866,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 
 
@@ -876,7 +878,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `get_hand_firmware_minor_version(gripper_id=14)`
 
@@ -884,7 +886,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_id(new_hand_id, gripper_id=14)`
 
@@ -893,7 +895,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `new_hand_id`: new gripper ID, range 1–254
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_gripper_id(gripper_id=14)`
 
@@ -901,7 +903,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_angle(hand_id, gripper_angle, gripper_id=14)`
 
@@ -911,7 +913,7 @@ print(right_arm.get_angles())
   - `hand_id`: joint ID, range 1–6
   - `gripper_angle`: angle, range 0–100
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_gripper_angle(hand_id, gripper_id=14)`
 
@@ -920,7 +922,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `hand_id`: joint ID, range 1–6
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_angles(angles, speed, gripper_id=14)`
 
@@ -930,7 +932,7 @@ print(right_arm.get_angles())
   - `angles`: six integer angles, each 0–100
   - `speed`: speed, range 1–100
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_gripper_angles(gripper_id=14)`
 
@@ -938,7 +940,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_torque(hand_id, torque, gripper_id=14)`
 
@@ -948,7 +950,7 @@ print(right_arm.get_angles())
   - `hand_id`: joint ID, range 1–6
   - `torque`: torque, range 0–100
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_gripper_torque(hand_id, gripper_id=14)`
 
@@ -957,7 +959,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `hand_id`: joint ID, range 1–6
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_calibrate(hand_id, gripper_id=14)`
 
@@ -966,7 +968,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `hand_id`: joint ID, range 1–6
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_gripper_status(gripper_id=14)`
 
@@ -974,7 +976,7 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_enabled(flag, gripper_id=14)`
 
@@ -983,7 +985,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `flag`: enable state, 0 or 1
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `set_hand_gripper_speed(hand_id, speed, gripper_id=14)`
 
@@ -993,7 +995,7 @@ print(right_arm.get_angles())
   - `hand_id`: joint ID, range 1–6
   - `speed`: speed, range 1–100
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_gripper_default_speed(hand_id, gripper_id=14)`
 
@@ -1002,7 +1004,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `hand_id`: joint ID, range 1–6
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_p(hand_id, value, gripper_id=14)`
 
@@ -1012,7 +1014,7 @@ print(right_arm.get_angles())
   - `hand_id`: joint ID, range 1–6
   - `value`: parameter value, range 0–254
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_gripper_p(hand_id, gripper_id=14)`
 
@@ -1021,7 +1023,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `hand_id`: joint ID, range 1–6
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_i(hand_id, value, gripper_id=14)`
 
@@ -1031,7 +1033,7 @@ print(right_arm.get_angles())
   - `hand_id`: joint ID, range 1–6
   - `value`: parameter value, range 0–254
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_gripper_i(hand_id, gripper_id=14)`
 
@@ -1040,7 +1042,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `hand_id`: joint ID, range 1–6
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_d(hand_id, value, gripper_id=14)`
 
@@ -1050,7 +1052,7 @@ print(right_arm.get_angles())
   - `hand_id`: joint ID, range 1–6
   - `value`: parameter value, range 0–254
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_gripper_d(hand_id, gripper_id=14)`
 
@@ -1059,7 +1061,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `hand_id`: joint ID, range 1–6
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_min_pressure(hand_id, value, gripper_id=14)`
 
@@ -1069,7 +1071,7 @@ print(right_arm.get_angles())
   - `hand_id`: joint ID, range 1–6
   - `value`: parameter value, range 0–254
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_gripper_min_pressure(hand_id, gripper_id=14)`
 
@@ -1078,7 +1080,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `hand_id`: joint ID, range 1–6
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_clockwise(hand_id, value, gripper_id=14)`
 
@@ -1088,7 +1090,7 @@ print(right_arm.get_angles())
   - `hand_id`: joint ID, range 1–6
   - `value`: parameter value, range 0–16
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_gripper_clockwise(hand_id, gripper_id=14)`
 
@@ -1097,7 +1099,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `hand_id`: joint ID, range 1–6
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_counterclockwise(hand_id, value, gripper_id=14)`
 
@@ -1107,7 +1109,7 @@ print(right_arm.get_angles())
   - `hand_id`: joint ID, range 1–6
   - `value`: parameter value, range 0–16
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_gripper_counterclockwise(hand_id, gripper_id=14)`
 
@@ -1116,7 +1118,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `hand_id`: joint ID, range 1–6
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.
 
 #### `set_hand_gripper_pinch_action_speed_consort(pinch_pose, rank_mode, idle_flag=None, gripper_id=14)`
 
@@ -1127,7 +1129,7 @@ print(right_arm.get_angles())
   - `rank_mode`: closure level, range 0–5
   - `idle_flag`: defaults to None; 1 permits idle finger control
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device command result; a timeout may return None.
+- **Return value:** Device command result; a timeout returns `-1`.
 
 #### `get_hand_model(gripper_id=14)`
 
@@ -1135,4 +1137,4 @@ print(right_arm.get_angles())
 
 - **Parameters:**
   - `gripper_id`: gripper ID, default 14, range 1–254
-- **Return value:** Device reading; a timeout may return None.
+- **Return value:** Device reading; a timeout returns `-1`.

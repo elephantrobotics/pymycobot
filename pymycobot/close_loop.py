@@ -106,8 +106,9 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
                     ]):
                 wait_time = 10
                 big_wait_time = True
-        if genre == ProtocolCode.SET_FRESH_MODE and self.__class__.__name__ == 'Pro450Client':
-            wait_time = 4
+        if genre == ProtocolCode.SET_FRESH_MODE:
+            wait_time = 5
+            big_wait_time = True
 
         need_break = False
         data = None
