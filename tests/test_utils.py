@@ -25,9 +25,16 @@ print(detect_result)
     "locale_value, environment, expected",
     [
         ("zh_CN", {}, "zh_CN"),
+        ("Chinese (Simplified)_China", {}, "zh_CN"),
+        ("Chinese (Simplified)_China", {"LANG": "en_US.UTF-8"}, "zh_CN"),
+        ("Chinese (Traditional)_Taiwan", {}, "en_US"),
+        ("Chinese (Simplified)_Singapore", {}, "en_US"),
+        ("English_United States", {}, "en_US"),
         ("en_US", {}, "en_US"),
         ("ja_JP", {}, "en_US"),
         (None, {"LANG": "zh_CN.UTF-8"}, "zh_CN"),
+        (None, {"LC_ALL": "zh_CN.UTF-8", "LANG": "en_US.UTF-8"}, "zh_CN"),
+        (None, {"LC_MESSAGES": "zh_CN.UTF-8"}, "zh_CN"),
         (None, {}, "en_US"),
     ],
 )

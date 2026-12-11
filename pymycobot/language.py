@@ -13,6 +13,9 @@ def get_local_language():
             if value:
                 language = value.split(".", 1)[0].split("@", 1)[0]
                 break
+    # Windows uses a native LC_CTYPE name instead of the POSIX language code.
+    if language == "Chinese (Simplified)_China":
+        language = "zh_CN"
     if language not in ("zh_CN", "en_US"):
         return "en_US"
     return language
