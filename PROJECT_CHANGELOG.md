@@ -4,6 +4,21 @@
 
 ## 未发布
 
+### 2026-12-11
+
+#### 新增
+
+#### 变更
+
+#### 修复
+
+- `get_local_language()` 将 Windows 的 `Chinese (Simplified)_China` 语言名称识别为 `zh_CN`，保留中文系统的中文提示。
+
+#### 验证
+
+- 补充 Windows 中文名称、区域差异及环境变量优先级回归测试；`tests/test_utils.py` 与 `tests/common_read_regression_test.py` 共 56 项通过。
+- 在中文 Windows / Python 3.12 环境确认原生 `LC_CTYPE` 名称解析为 `zh_CN`；`git diff --check` 通过。
+
 ### 2026-12-02
 
 #### 新增
