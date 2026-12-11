@@ -11,6 +11,10 @@
 - 优化 `close_loop.py` 串口收发等待机制：`_mesg` 使用 `threading.Condition` 事件唤醒替代 `time.sleep(0.001)` 轮询，`read_thread` 串口分支改为阻塞 `read(1)` 替代 `inWaiting()` + `time.sleep(0.001)` 轮询，降低 Python 侧通信延迟与抖动。
 - 将包版本更新为 `4.0.9b2+abx1`。
 
+#### 修复
+
+- `get_local_language()` 将 Windows 的 `Chinese (Simplified)_China` 语言名称识别为 `zh_CN`，保留中文系统的中文提示（同步 PR #276）。
+
 #### 验证
 
 - 在 Mercury A1（`/dev/ttyAMA1`）完成 115200 全链路、仅主串口 1M（末端与夹爪 115200）、三端 1M 全链路三档波特率 × `debug=True/False` 共 18 组 1000 次连续读数测试（`get_system_version`、`get_angles`、`get_pro_gripper_angle`），全部 0% 丢包、0% 错误；三端 1M 关闭 `debug` 下读版本平均 3.752 ms、关节角 4.989 ms、夹爪 8.885 ms（约 113 Hz）。
