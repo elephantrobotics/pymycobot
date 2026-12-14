@@ -59,6 +59,9 @@ class Pro450CloseLoop(DataProcessor):
         t = time.time()
         wait_time = 0.15
         big_wait_time = False
+        timeout = 3
+
+        # Pro450-only wait/timeout table (this module is not shared with other arms).
         if genre == ProtocolCode.POWER_ON:
             wait_time = 8
             big_wait_time = True
@@ -90,38 +93,36 @@ class Pro450CloseLoop(DataProcessor):
             wait_time = 300
             is_in_position = True
             big_wait_time = True
-        elif genre in [ProtocolCode.SERVO_RESTORE]:
+        elif genre == ProtocolCode.SERVO_RESTORE:
             wait_time = 0.3
             big_wait_time = True
-
         elif genre in (ProtocolCode.MERCURY_SET_TOQUE_GRIPPER, ProtocolCode.MERCURY_GET_TOQUE_GRIPPER):
+            # Force / three-finger gripper protocol path
             wait_time = 0.3
             if real_command[3] == FingerGripper.SET_HAND_GRIPPER_CALIBRATION:
                 wait_time = 10
         elif genre == ProtocolCode.SET_FRESH_MODE:
             wait_time = 4
+            timeout = 4
+        elif genre == ProtocolCode.SET_BASE_EXTERNAL_CONTROL:
+            wait_time = 4
+            timeout = 5
+        elif genre == ProtocolCode.MERCURY_DRAG_TECH_PAUSE:
+            wait_time = 6
+            timeout = 6
+        elif genre == ProtocolCode.TOOL_SERIAL_WRITE_DATA:
+            # Tool-485 passthrough; long wait for abs-angle(36) / calibration(13)
+            if real_command[7] in [36, 13]:
+                wait_time = 10
+            else:
+                wait_time = 0.25
 
         need_break = False
         data = None
-        timeout = 3
-
-        if self.__class__.__name__ == "Pro450Client":
-            if genre == ProtocolCode.SET_FRESH_MODE:
-                timeout = 4
-            elif genre == ProtocolCode.SET_BASE_EXTERNAL_CONTROL:
-                timeout = 5
-                wait_time = 4
-            elif genre == ProtocolCode.TOOL_SERIAL_WRITE_DATA:
-                if real_command[7] in [36, 13]:
-                    timeout = 3
-                    wait_time = 10
-                else:
-                    wait_time = 0.25
-            else:
-                timeout = 3
         interval_time = time.time()
         is_moving = 0
         check_is_moving_t = 1
+        moving_error_times = 0
 
         while True and time.time() - t < wait_time:
             self.event.wait(0.1)
@@ -169,11 +170,28 @@ class Pro450CloseLoop(DataProcessor):
                             if genre in self.write_command:
                                 self.write_command.remove(genre)
                         break
-            if (not big_wait_time or is_in_position) and not is_get_return and time.time() - t > timeout:
-                # 发送指令以后，超时0.5S没有收到第一次反馈，并且是运动指令，并且超时时间是正常指令
+            # TOOL_SERIAL_WRITE_DATA is tool-485 passthrough (gripper/sensor/etc.),
+            # not arm motion: do not probe is_moving(0x2B) or retransmit on arm idle.
+            if (
+                genre != ProtocolCode.TOOL_SERIAL_WRITE_DATA
+                and (not big_wait_time or is_in_position)
+                and not is_get_return
+                and time.time() - t > timeout
+            ):
+                # 发送指令以后，超时没有收到第一次反馈，并且是运动指令，并且超时时间是正常指令
                 t = time.time()
                 moving = self.is_moving()
                 if isinstance(moving, int):
+                    if moving < 0:
+                        # -1 means is_moving failed (powered off / no reply), not "still moving"
+                        moving_error_times += 1
+                        if moving_error_times > 2:
+                            with self.lock:
+                                if genre in self.write_command:
+                                    self.write_command.remove(genre)
+                            return -1
+                        continue
+                    moving_error_times = 0
                     if moving != 0:
                         continue
                 # 运动指令丢失，重发
@@ -196,8 +214,17 @@ class Pro450CloseLoop(DataProcessor):
             if is_in_position and time.time() - interval_time > check_is_moving_t and wait_time == 300:
                 interval_time = time.time()
                 moving = self.is_moving()
-                if isinstance(moving, int) and moving == 0:
+                if isinstance(moving, int) and moving < 0:
+                    # Do not treat communication error as motion-still-running
+                    moving_error_times += 1
+                    if moving_error_times > 2:
+                        with self.lock:
+                            if genre in self.write_command:
+                                self.write_command.remove(genre)
+                        return -1
+                elif isinstance(moving, int) and moving == 0:
                     # print("停止运动，退出")
+                    moving_error_times = 0
                     is_moving += 1
                     if is_moving == 1:
                         # 第一次检测到停止，只是标记，不退出
@@ -209,6 +236,8 @@ class Pro450CloseLoop(DataProcessor):
                             if genre in self.write_command:
                                 self.write_command.remove(genre)
                         return -2
+                elif isinstance(moving, int):
+                    moving_error_times = 0
             # time.sleep(0.0001)
         else:
             # print("ERROR: ---超时---")
@@ -247,7 +276,7 @@ class Pro450CloseLoop(DataProcessor):
         valid_data = data[data_pos: data_pos + data_len]
         return (valid_data, data_len)
 
-    def read_thread(self, method=None):
+    def read_thread_old(self, method=None):
         all_data = b''
         while True:
             try:
@@ -285,7 +314,7 @@ class Pro450CloseLoop(DataProcessor):
                 pass
             # time.sleep(0.0001)
 
-    def _process_received(self, data):
+    def _process_received_old(self, data):
         if not data:
             return []
 
@@ -302,6 +331,66 @@ class Pro450CloseLoop(DataProcessor):
             header_j += 1
         else:
             return []
+
+    def read_thread(self, method=None):
+        self.buffer = bytearray()
+
+        while True:
+            try:
+                if method is not None:
+                    try:
+                        self.sock.settimeout(0.5)
+                        data = self.sock.recv(1024)
+                    except:
+                        data = b""
+
+                    if not data:
+                        continue
+
+                    # spliced into cache
+                    self.buffer.extend(data)
+
+                    # parse the complete frame
+                    while True:
+                        frames, remain = self._process_received(self.buffer)
+                        if not frames:
+                            self.buffer = remain
+                            break  # No complete frame found, waiting for next data.
+
+                        # update buffer
+                        self.buffer = remain
+                        # Process complete frames
+                        for frame in frames:
+                            command_log = " ".join("{:02X}".format(b) for b in frame)
+                            self.log.debug("_read : {}".format(command_log))
+
+                            with self.lock:
+                                self.read_command.append([frame, time.time()])
+                        self.event.set()
+
+            except Exception as e:
+                pass
+
+    def _process_received(self, buffer):
+        frames = []
+        i = 0
+        while i < len(buffer) - 4:
+            if buffer[i] == 0xFE and buffer[i + 1] == 0xFE:  # Frame header
+                frame_len = buffer[i + 2]  # len
+                total_len = frame_len + 3  # FE FE + len + payload (+ CRC if applicable)
+                if i + total_len <= len(buffer):  # The buffer is sufficient for a complete data frame.
+                    frame = buffer[i:i + total_len]
+                    cmd_id = frame[3]
+
+                    if cmd_id in self.write_command or cmd_id == 0x5B:
+                        frames.append(frame)
+                    i += total_len
+                else:
+                    break  # Half a frame, waiting to be completed next time.
+            else:
+                i += 1
+
+        return frames, buffer[i:]
 
     def bytes4_to_int(self, bytes4):
         i = 0
@@ -697,6 +786,14 @@ class Pro450CloseLoop(DataProcessor):
 
         """
         return self._mesg(ProtocolCode.GET_SERVO_STATUS)
+
+    def get_motor_temps(self):
+        """Get motor temperature
+
+        Return:
+            A list unit ℃: [J1, J2, J3, J4, J5, J6]
+        """
+        return self._mesg(ProtocolCode.GET_SERVO_TEMPS)
 
     def set_color(self, r=0, g=0, b=0):
         """Set the light color on the top of the robot end.

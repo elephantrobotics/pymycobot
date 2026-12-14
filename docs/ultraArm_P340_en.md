@@ -91,7 +91,7 @@ from pymycobot.ultraArmP340 import ultraArmP340
         </tr>
         <tr>
             <td text-align: center>1</td>
-            <td>-150 ~ 170</td>
+            <td>-145 ~ 165</td>
         </tr>
         <tr>
             <td>2</td>
@@ -297,22 +297,69 @@ from pymycobot.ultraArmP340 import ultraArmP340
   - `state` (int)：Input 0 indicates that the suction pump is started, and input 1 indicates that the suction pump is closed
 - **Return value:** None
 
-**4.2** `set_gripper_zero()`
+**4.2** `set_gripper_zero(gripper_type)`
 
 - **Function:** Set gripper zero position（Set the current position to zero）
+- **Parameter Description:**
+  - `gripper_type`: `int`, 1 ~ 2. Default: 1.
+    - 1 - Non-force-controlled gripper;
+    - 2 - Force-controlled gripper.
 - **Return value:** None
 
-**4.3** `set_gripper_state(gripper_value, gripper_speed):`
+**4.3** `set_gripper_state(gripper_value, gripper_speed, gripper_type=1, gripper_mode=1):`
 
 - **Function:** Setting the jaw open position
 - **Parameter Description:**
   - `gripper_value`: `int`, 0 to 100.
-  - `gripper_speed:` 0 to 1500 RPM/s
+  - `gripper_speed:` Non-force Control: 1–1500 RPM/s; Force Control: 1–65.
+  - `gripper_type`: `int`, 1 ~ 2. Default: 1.
+    - 1 - Non-force-controlled gripper;
+    - 2 - Force-controlled gripper.
+  - `gripper_mode`: `int`, 1 ~ 3. Default: 1.
+    - 1 - Adaptive gripper;
+    - 2 - Flexible gripper;
+    - 3 - Parallel gripper.
 - **Return Value:** None
 
-**4.4** `get_gripper_angle():`
+**4.4** `set_gripper_close_position(gripper_mode, gripper_position)`
+
+- **Function:** Set the gripper close position
+- **Parameter Description:**
+  - `gripper_mode`: `int`, 1 ~ 3. 
+    - 1 - Adaptive gripper;
+    - 2 - Flexible gripper;
+    - 3 - Parallel gripper.
+  - `gripper_position`: `int`, 1 ~ 2047
+- **Return Value:** None
+
+**4.5** `get_gripper_position(gripper_mode=1)`
+
+- **Function:** Get the gripper position, including the current position and configured close minimum position
+- **Parameter Description:**
+  - `gripper_mode`: `int`, 1 ~ 3. Default: 1.
+    - 1 - Adaptive gripper;
+    - 2 - Flexible gripper;
+    - 3 - Parallel gripper.
+- **Return value:** `list`, format `[data, min_data]`, range 0 ~ 2048
+
+**4.6** `calibrate_joint()`
+
+- **Function:** Calibrate J1
+- **Return value:** `1` means success, `0` means calibration failed
+
+**4.7** `get_calibrate_step()`
+
+- **Function:** Get the calibration step
+- **Return value:** `int`, `0` means not calibrated
+
+**4.8** `get_gripper_angle(gripper_mode):`
 
 - **Function:** Get the gripper angle
+- **Parameter Description:**
+  - `gripper_mode`: `int`, 1 ~ 3.
+    - 1 - Adaptive gripper;
+    - 2 - Flexible gripper;
+    - 3 - Parallel gripper.
 - **Return value:** Gripper angle value
 
 ## 5 Functional interface

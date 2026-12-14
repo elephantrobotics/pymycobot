@@ -2,7 +2,6 @@
 
 # ruff: noqa: F401
 import datetime
-import sys
 from pymycobot.mycobot280 import MyCobot280
 from pymycobot.mycobot280rdkx5 import MyCobot280RDKX5, MyCobot280RDKX5Socket
 from pymycobot.mypalletizer260 import MyPalletizer260
@@ -31,6 +30,8 @@ from pymycobot.myagv import MyAgv
 from pymycobot.myagvpro import MyAGVPro
 from pymycobot.myagvpro_socket import MyAGVProSocket
 from pymycobot.myagvpro_bluetooth import MyAGVProBluetooth
+from pymycobot.myagvplus import MyAGVPlus
+from pymycobot.myagvplussocket import MyAGVPlusSocket
 from pymycobot.myarmsocket import MyArmSocket
 from pymycobot.mecharmsocket import MechArmSocket
 
@@ -51,6 +52,9 @@ from pymycobot.ultraArmP1 import UltraArmP1
 from pymycobot.exoskeleton import Exoskeleton
 from pymycobot.exoskeletonsocket import ExoskeletonSocket
 from pymycobot.mybuddyemoticon import MyBuddyEmoticon
+from pymycobot.Pro320_Modbus import Pro320Modbus
+from pymycobot.ultraarm_p1_socket import UltraArmP1Socket
+from pymycobot.ultraarm_p1_bluetooth import UltraArmP1Bluetooth
 
 
 __all__ = [
@@ -79,6 +83,8 @@ __all__ = [
     "MyAGVPro",
     "MyAGVProSocket",
     "MyAGVProBluetooth",
+    "MyAGVPlus",
+    "MyAGVPlusSocket",
     "MechArmSocket",
     "MyArmSocket",
     "MercurySocket",
@@ -102,11 +108,14 @@ __all__ = [
     "MyBuddyEmoticon",
     "Pro450Client",
     "UltraArmP1",
+    "Pro320Modbus",
+    "UltraArmP1Socket",
+    "UltraArmP1Bluetooth"
 ]
 
-__version__ = "4.0.4"
+__version__ = "4.0.8"
 __author__ = "Elephantrobotics"
-__email__ = "weiquan.xu@elephantrobotics.com"
+__email__ = "weijian.wang@elephantrobotics.com"
 __git_url__ = "https://github.com/elephantrobotics/pymycobot"
 __copyright__ = f"CopyRight (c) 2020-{datetime.datetime.now().year} Shenzhen Elephantrobotics technology"
 

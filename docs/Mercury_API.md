@@ -31,10 +31,30 @@ print(mc.get_angles())
 - **function：** Get the end version number
 - **Return value：** End parameters(`float`)
 
+#### `get_atom_modify_version()`
+
+- **function：** Get the end modify version number
+- **Return value：** End parameters(`int`)
+
 #### `get_robot_status()`
 
 - **function:** Upper computer error security status
 - **Return value:** 0 - Normal. other - Robot triggered collision detection
+
+#### `get_err_protect_status()`
+
+- **Function:** Read the motor communication error protection switch.
+- **Return value:** `1` - enabled (default); `0` - disabled.
+
+#### `set_err_protect_status(status)`
+
+- **Function:** Set the motor communication error protection switch. The
+  setting is not saved after shutdown.
+- **Parameters:** `status` (`int`): `1` - enable; `0` - disable.
+- **Return value:** `1` - setting accepted; `0` - setting failed.
+- **Note:** When enabled, a motor communication disconnection, overcurrent,
+  or another monitored error interrupts the current task and activates
+  protection.
 
 ### 2. Overall Status
 
@@ -82,6 +102,23 @@ print(mc.get_angles())
     - `1`: complete
     - `0`: failed
     - `-1`: error
+
+#### `get_fresh_mode()`
+
+- **function:** Query sports mode
+
+- **Return value:** 
+  - `0`: Interpolation mode
+  - `1`: Refresh mode
+
+#### `set_fresh_mode()`
+
+- **function:** Set command refresh mode
+  
+- **Parameters:**
+  - `1`: Always execute the latest command first.
+  - `0`: Execute instructions sequentially in the form of a queue.
+
 
 ### 3.MDI Mode and Operation
 

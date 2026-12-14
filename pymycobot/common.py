@@ -6,10 +6,10 @@ import struct
 import logging
 import sys
 import platform
-import locale
 
 import serial
 from pymycobot.robot_info import Robot320Info
+from pymycobot.language import get_local_language
 
 from pymycobot.log import setup_logging
 from pymycobot.error import calibration_parameters
@@ -123,6 +123,7 @@ class FingerGripper(object):
     GET_HAND_ALL_ANGLES = 0x32
     SET_HAND_GRIPPER_PINCH_ACTION = 0x33
     SET_HAND_GRIPPER_PINCH_ACTION_SPEED_CONSORT = 0x34
+    GET_HAND_GRIPPER_MODEL = 0x35
 
 
 class ProtocolCode(object):
@@ -143,6 +144,7 @@ class ProtocolCode(object):
     GET_ERROR_INFO = 0x07
     CLEAR_ERROR_INFO = 0x08
     GET_ATOM_VERSION = 0x09
+    GET_ATOM_MODIFY_VERSION = 0x06
 
     CLEAR_ZERO_POS = 0x0A
     SET_MONITOR_STATE = 0x0A
@@ -163,6 +165,8 @@ class ProtocolCode(object):
     JOG_INCREMENT_BASE_COORD = 0x37
     InitGripper = 0x38
     SetGripperProtectCurrent = 0x39
+    PRO450_SET_MACHINE_VERSION = 0x38
+    PRO450_GET_MACHINE_VERSION = 0x39
     GET_FUSION_PARAMETERS = 0x4e
     SET_FUSION_PARAMETERS = 0x4f
 
@@ -237,6 +241,7 @@ class ProtocolCode(object):
     GET_DRAG_FIFO = 0x44
     SET_DRAG_FIFO = 0x45
     GET_DRAG_FIFO_LEN = 0x46
+    IS_DRAG_FIFO_EMPTY = 0x47
     GET_MAX_ACC = 0x42
     SET_MAX_ACC = 0x43
     GET_ACCELERATION = 0x44
@@ -404,12 +409,15 @@ class ProtocolCode(object):
     SET_ERROR_DETECT_MODE = 0xE8
     GET_ERROR_DETECT_MODE = 0xE9
     IS_MOTOR_PAUSE = 0xEC
+    BACKUP_SERVO_PARAMS = 0xEA
+    RESUME_SERVO_PARAMS = 0xEB
 
     MERCURY_GET_BASE_COORDS = 0xF0
     MERCURY_SET_BASE_COORD = 0xF1
     MERCURY_SET_BASE_COORDS = 0xF2
     MERCURY_JOG_BASE_COORD = 0xF3
     JOG_RPY = 0xF5
+    JOG_BASE_RPY = 0xEB
 
     GET_MONITOR_MODE = 0xFB
     SET_MONITOR_MODE = 0xFC
@@ -518,17 +526,145 @@ class ProtocolCode(object):
     GET_SYSTEM_VALUE = "M52"
     GET_SYSTEM_VERSION = "G6"
     GET_MODIFY_VERSION = "G7"
+    SET_GRIPPER_ZERO_P340 = "M24"
+    SET_GRIPPER_ANGLE_P340 = "M25"
+    SET_GRIPPER_RELEASE_P340 = "M26"
+    SET_GRIPPER_CLOSE_POSITION_P340 = "M29"
+    GET_GRIPPER_POSITION_P340 = "M30"
+    CALIBRATE_JOINT_P340 = "M31"
+    GET_CALIBRATE_STEP_P340 = "M32"
+    GET_GRIPPER_ANGLE_P340 = "M50"
 
     # ultraArm P1
-    SET_ANGLES_COORDS = 'G1'
-    GET_CURRENT_ANGLES_COORDS_INFO = '?'
-    SET_UNLOCK = '*2'
-    SET_REBOOT = '*5'
-    SET_JOINT_DISABLE = '*7'
-    SET_JOINT_ENABLE = '*8'
+    SET_COORDS = 'G1'
+    COLLISION_UNLOCK = 'M5'
+    MOVE_PAUSE_P1 = 'M6'
+    MOVE_RESUME_P1 = 'M7'
+    GET_JOINT_ACC_P1 = 'M8'
+    SET_JOINT_ACC_P1 = 'M9'
+    GET_MOVE_PAUSE_STATUS_P1 = 'M10'
+    SET_ANGLES_P1 = 'G1'
+    SET_ANGLE_P1 = 'G1'
+    GET_JOINT_ANGLES_COORDS = 'M12'
+    # GET_JOINT_ANGLES_COORDS = '?'
+    SET_JOG_ANGLE_P1 = 'M13'
+    SET_JOG_COORD_P1 = 'M14'
+    SET_STOP_P1 = 'M15'
+    SET_JOINT_DISABLE = 'M17'
+    SET_JOINT_ENABLE = 'M18'
+    JOG_INCREMENT_ANGLE_P1 = 'M19'
+    JOG_INCREMENT_COORD_P1 = 'M20'
+    SET_JOINT_ZERO_CALIBRATION_P1 = 'M30'
+    SET_J1_ENCODER_CALIBRATION_P1 = 'M31'
+    SET_J1_ENCODER_CURRENT_CALIBRATION_P1 = 'M33'
+    GET_J1_ENCODER_CALIBRATION_STATUS = 'M34'
+    GET_GRIPPER_ANGLE_P1 = 'M50'
+    SET_GRIPPER_ANGLE_P1 = 'M25'
+    SET_GRIPPER_PARAMETER_P1 = 'M24'
+    GET_GRIPPER_PARAMETER_P1 = 'M26'
+    GET_GRIPPER_RUN_STATUS_P1 = 'M27'
+    SET_GRIPPER_ENABLE_STATUS_P1 = 'M28'
+    SET_GRIPPER_ZERO_P1 = 'M29'
+    SET_BASIC_OUTPUT_P1 = 'M60'
+    GET_BASE_IO_STATE_P1 = 'M61'
+    SET_DIGITAL_OUTPUT_P1 = 'M62'
+    GET_END_IO_STATE_P1 = 'M63'
+    SET_PUMP_STATE_P1 = 'M70'
+    SET_PWM_LASER_MODE = 'M80'
+    SET_PWM_LASER = 'M81'
+    SET_PWM_CUSTOM_MODE = 'M82'
+    SET_PWM_CUSTOM = 'M83'
+    UPDATE_ENCODER_DATA_P1 = 'M92'
+    GET_BACK_ZERO_STATUS_P1 = "M119"
+    GET_RUNNING_STATUS_P1 = "M200"
+    SET_I2C_P1 = "M300"
+    GET_SYSTEM_VERSION_P1 = "G6"
+    GET_MODIFY_VERSION_P1 = "G7"
+    GET_ERROR_INFO_P1 = "G8"
+    SET_REBOOT = 'G10'
+    UPGRADE_RESTART = 'G11'
+    GET_MOTOR_ENABLE_STATUS = 'M22'
+    CLEAR_ZERO_CALIBRATION_STATUS = 'M32'
+    SET_STATUS_LIGHTS_COLOR = 'M33'
+    SET_BUTTON_ENABLE = 'M35'
+    SET_BUTTON_DISABLE = 'M36'
+    FORCED_RESET_ZERO = 'M37'
+    CONVEYOR_BELT_CONTROL = 'M38'
+    CONVEYOR_BELT_STOP = 'M39'
+    SET_RGB_COLOR = 'M23'
+    SET_PREVIEW_MODE = 'M51'
+    CLEAR_ERROR_STATUS = 'M40'
+    GET_END_BUTTON_STATUS = 'M64'
+    SET_COORD_INVERSE_SOLUTION = 'M46'
+    SET_ANGLE_CORRECT_SOLUTION = 'M47'
+    SET_COLLISION_THRESHOLD_P1 = 'M21'
+    GET_COLLISION_THRESHOLD_P1 = 'M3'
+    GET_PWM_STATUS_P1 = 'M84'
+    GET_LIMIT_SWITCH_STATE_P1 = 'M52'
+    LASER_ENGRAVING_PAUSE_TIME = 'G4'
+
+    # ultraArm P1 Screen
+    GET_SYSTEM_SCREEN_VERSION_P1 = "M401"
+    GET_MODIFY_SCREEN_VERSION_P1 = "M402"
+    SET_COMMUNICATION_BAUD_RATE_P1 = "M403"
+    GET_ANGLES_P1 = "M405"
+    GET_COORDS_P1 = "M406"
+    DRAG_TEACH_START_P1 = "M410"
+    DRAG_TEACH_SAVE_P1 = "M411"
+    DRAG_TEACH_EXECUTE_P1 = "M412"
+    DRAG_TEACH_PAUSE_P1 = "M413"
+    DRAG_TEACH_RESUME_P1 = "M414"
+    DRAG_TEACH_STOP_P1 = "M415"
+    RECEIVE_485_DATA_P1 = "M420"
+    WIFI_OPEN_P1 = "M430"
+    SET_WIFI_PASSWORD = "M431"
+    CHECK_SD_CARD = "M440"
+    GET_SD_CARD_MEMORY = "M441"
+    START_DOWNLOAD_FIRMWARE = "M450"
+    FINISH_DOWNLOAD_FIRMWARE = "M451"
+    GET_QUEUE_SIZE_P1 = "M600"
+    SET_MODBUS_MODE_P1 = "M603"
+    SET_SN_CODE = 'M604'
+    GET_SN_CODE = 'M605'
+    SET_ROBOT_ID_P1 = 'M606'
+    GET_ROBOT_ID_P1 = 'M607'
+    GET_WIFI_IP_PORT_P1 = 'M608'
+    GET_BLUETOOTH_MAC_P1 = 'M609'
+    GET_WIFI_SIGNAL_P1 = 'M613'
+    GET_BLUETOOTH_SIGNAL_P1 = 'M614'
+    SET_SPI_LOG_MODE = 'M610'
+    GET_COMMUNICATION_MODE_P1 = 'M612'
+    SET_UART1_COMMUNICATION_MODE = 'M615'
+    GET_DEFAULT_SENSOR_INITIALIZE_P1 = 'M110'
+
+
+
 
     # MyArm M750
     IS_SD_INSERT = 0xC4
+
+
+class MyagvPlusCommand(object):
+    """MyAGV Plus ESP32 Serial Protocol Command Codes"""
+    GET_MODIFY_VERSION = 0x01
+    GET_SYSTEM_VERSION = 0x02
+    SET_DEBUG_STATE = 0x03
+    GET_DEBUG_STATE = 0x04
+    GET_ROBOT_STATUS = 0x05
+    POWER_CONTROL = 0x10
+    IS_POWER_ON = 0x12
+    GET_ALL_MSG = 0x14
+    SET_AUTO_REPORT_STATE = 0x23
+    GET_AUTO_REPORT_STATE = 0x24
+    SET_COMMUNICATION_STATE = 0x32
+    GET_COMMUNICATION_STATE = 0x33
+    SET_LED_COLOR = 0x34
+    SET_LED_MODE = 0x3A
+    SET_PIN_OUTPUT = 0x40
+    GET_PIN_INPUT = 0x41
+    SET_FAN_STATE = 0x42
+    SET_PUMP_STATE = 0x43
+    SET_PUMP_IO = 0x44
 
 
 class DataProcessor(object):
@@ -608,6 +744,9 @@ class DataProcessor(object):
 
     def _decode_int16(self, data):
         return struct.unpack(">h", data)[0]
+
+    def _angle3int(self, angle):
+        return int(angle * 1000)
 
     def _angle2int(self, angle):
         return int(angle * 100)
@@ -702,11 +841,11 @@ class DataProcessor(object):
         return data[pos1] == ProtocolCode.HEADER and data[pos2] == ProtocolCode.HEADER
 
     def _process_received(self, data, genre, arm=6):
+        if not data:
+            return None
         if genre == 177:
             data = data.decode("utf-8").split(" ")
             return data[1], data[-1]
-        elif not data:
-            return None
         elif data == b'\xfe\xfe\x04[\x01\r\x87':
             # 水星到位反馈
             return 1
@@ -793,9 +932,7 @@ class DataProcessor(object):
                 error_key = "servo_error"
             if error_key is not None:
                 robot_320_info = Robot320Info.error_info
-                locale_lang = locale.getdefaultlocale()[0]
-                if locale_lang not in ["zh_CN", "en_US"]:
-                    locale_lang = "en_US"
+                locale_lang = get_local_language()
                 # for i in range(len(res)):
                 #     if res[i] != 0:
                 #         data_bin = bin(res[i])[2:]
@@ -862,9 +999,7 @@ class DataProcessor(object):
                 error_key = "read_next_error"
             if error_key is not None:
                 robot_320_info = Robot320Info.error_info
-                locale_lang = locale.getdefaultlocale()[0]
-                if locale_lang not in ["zh_CN", "en_US"]:
-                    locale_lang = "en_US"
+                locale_lang = get_local_language()
                 for i in range(len(res)):
                     val = res[i]
                     error_list = []
@@ -1024,6 +1159,15 @@ class DataProcessor(object):
             return -1
 
 
+def _format_debug_bytes(data):
+    command_log = ""
+    for d in data:
+        if isinstance(d, str):
+            d = ord(d)
+        command_log += "{:02X} ".format(d)
+    return command_log
+
+
 def write(self, command, method=None):
     if len(command) > 3 and command[3] == 176 and len(command) > 5:
         command = "'" + command[4] + "'" + "(" + command[5] + ")"
@@ -1081,6 +1225,7 @@ def write(self, command, method=None):
             self._serial_port.write(command)
         except serial.SerialException as e:
             self.log.error(f"Serial port error: {e}")
+            raise
 
         # self._serial_port.write(command)
         # self._serial_port.flush()
@@ -1144,37 +1289,27 @@ def read(self, genre, method=None, command=None, _class=None, timeout=None, real
                     wait_time = 10
                 else:
                     wait_time = 0.3
-        if genre == 177:
-            while True:
-                data = self.sock.recv(1024)
-                if b"password" in data:
-                    break
-        elif genre == 192:
-            while True:
-                data += self.sock.recv(1024)
-                if len(data) == 6:
-                    break
-        else:
-            try:
-                self.sock.settimeout(wait_time)
+        try:
+            self.sock.settimeout(wait_time)
+            if genre == 177:
+                while True:
+                    data = self.sock.recv(1024)
+                    if b"password" in data:
+                        break
+            elif genre == 192:
+                while True:
+                    data += self.sock.recv(1024)
+                    if len(data) == 6:
+                        break
+            else:
                 data = self.sock.recv(1024)
                 if isinstance(data, str):
                     datas = bytearray()
                     for i in data:
                         datas += hex(ord(i))
-            except:
-                data = b""
-        if DataProcessor.check_python_version() == 2:
-            command_log = ""
-            for d in data:
-                command_log += hex(ord(d))[2:] + " "
-            self.log.debug("_read : {}".format(command_log))
-            # self.log.debug("_read: {}".format([hex(ord(d)) for d in data]))
-        else:
-            command_log = ""
-            for d in data:
-                command_log += hex(d)[2:] + " "
-            self.log.debug("_read : {}".format(command_log))
+        except:
+            data = b""
+        self.log.debug("_read : {}".format(_format_debug_bytes(data)))
         return data
     else:
         if genre == ProtocolCode.GET_SSID_PWD:
@@ -1186,6 +1321,8 @@ def read(self, genre, method=None, command=None, _class=None, timeout=None, real
             wait_time = 1
         while True and time.time() - t < wait_time:
             data = self._serial_port.read()
+            if not data:
+                continue
             # self.log.debug("data: {}".format(data))
             k += 1
             if _class in DataProcessor.crc_robot_class:
@@ -1232,15 +1369,6 @@ def read(self, genre, method=None, command=None, _class=None, timeout=None, real
                         pre = k
         else:
             datas = b''
-        if DataProcessor.check_python_version() == 2:
-            command_log = ""
-            for d in datas:
-                command_log += hex(ord(d))[2:] + " "
-            self.log.debug("_read : {}".format(command_log))
-        else:
-            command_log = ""
-            for d in datas:
-                command_log += hex(d)[2:] + " "
-            self.log.debug("_read : {}".format(command_log))
+        self.log.debug("_read : {}".format(_format_debug_bytes(datas)))
 
         return datas

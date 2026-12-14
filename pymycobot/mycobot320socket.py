@@ -165,16 +165,16 @@ class MyCobot320Socket(CommandGenerator):
                 return -1
             if genre == ProtocolCode.SET_TOQUE_GRIPPER:
                 if res == [0]:
-                    self._write(self._flatten(real_command))
-                    data = self._read(genre, real_command=real_command)
+                    self._write(self._flatten(real_command), "socket")
+                    data = self._read(genre, real_command=real_command, method='socket')
                     res = self._process_received(data, genre)
             if genre == ProtocolCode.GET_SERVO_DATA:
                 if res == [255]:
                     return -1
             if genre == ProtocolCode.GET_TOQUE_GRIPPER:
                 if res == [0]:
-                    self._write(self._flatten(real_command))
-                    data = self._read(genre)
+                    self._write(self._flatten(real_command), "socket")
+                    data = self._read(genre, method='socket')
                     res = self._process_received(data, genre)
                     if res == [0]:
                         return -1
@@ -223,8 +223,8 @@ class MyCobot320Socket(CommandGenerator):
                 return self._parse_high_low_bytes(res)
             elif genre in [ProtocolCode.GET_TOQUE_GRIPPER]:
                 if res[-1] == 255 and res[-2] == 255:
-                    self._write(self._flatten(real_command))
-                    data = self._read(genre)
+                    self._write(self._flatten(real_command), "socket")
+                    data = self._read(genre, method='socket')
                     res = self._process_received(data, genre)
                     if res[-1] == 255 and res[-2] == 255:
                         return -1
@@ -1279,6 +1279,16 @@ class MyCobot320Socket(CommandGenerator):
         """
         self.calibration_parameters(class_name=self.__class__.__name__, gripper_id=gripper_id)
         return self._mesg(ProtocolCode.GET_TOQUE_GRIPPER, gripper_id, [MyHandGripper.GET_HAND_GRIPPER_ROBOT_MODEL])
+
+    def is_controller_connected(self):
+        """Wether connected with Atom.
+
+        Return:
+            1 - succeed
+            0 - failed
+            -1 - error data
+        """
+        return self._mesg(ProtocolCode.IS_CONTROLLER_CONNECTED, has_reply=True)
 
     # Other
     def wait(self, t):
