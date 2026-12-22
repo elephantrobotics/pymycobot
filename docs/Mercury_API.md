@@ -32,28 +32,6 @@ print(right_arm.get_angles())
 
 ### 1. System Status
 
-#### `get_vr_mode()`
-
-- **Function:** Read the VR mode state.
-- **Return value:** `1` enabled; `0` disabled; `-1` if no valid reply is received.
-
-#### `set_vr_mode(mode)`
-
-- **Function:** Set VR mode.
-- **Parameter:** `mode`: `1` enabled; `0` disabled.
-- **Return value:** Device feedback; the exact success value is unconfirmed, normally `-1` if no valid reply.
-
-#### `get_model_direction()`
-
-- **Function:** Read the joint model directions.
-- **Return value:** J1–J7 directions: `1` in the motor direction, `0` opposite; `-1` if no valid reply is received.
-
-#### `set_model_direction(joint_id, direction)`
-
-- **Function:** Set a joint's model direction.
-- **Parameters:** `joint_id`: 1–7; `direction`: `1` in the motor direction, `0` opposite.
-- **Return value:** Device feedback; the exact success value is unconfirmed, normally `-1` if no valid reply.
-
 #### `get_system_version()`
 
 - **function：** get system version
@@ -114,6 +92,29 @@ print(right_arm.get_angles())
 - **Function:** Read quick motion information, including joint angles, coordinates and IO status.
 - **Return value:** Angles, coordinates and IO data; `-1` if no valid reply is received.
 - **Note:** The current parser replaces some IO fields with `0`; verify the returned format and IO values on hardware.
+
+#### `get_vr_mode()`
+
+- **Function:** Read the VR mode state.
+- **Return value:** `1` enabled; `0` disabled; `-1` if no valid reply is received.
+
+#### `set_vr_mode(mode)`
+
+- **Function:** Set VR mode.
+- **Parameter:** `mode`: `1` enabled; `0` disabled.
+- **Return value:** Device feedback; the exact success value is unconfirmed, normally `-1` if no valid reply.
+
+#### `get_model_direction()`
+
+- **Function:** Read the joint model directions.
+- **Return value:** J1–J7 directions: `1` in the motor direction, `0` opposite; `-1` if no valid reply is received.
+
+#### `set_model_direction(joint_id, direction)`
+
+- **Function:** Set a joint's model direction.
+- **Parameters:** `joint_id`: 1–7; `direction`: `1` in the motor direction, `0` opposite.
+- **Return value:** Device feedback; the exact success value is unconfirmed, normally `-1` if no valid reply.
+
 
 ### 2. Overall Status
 
