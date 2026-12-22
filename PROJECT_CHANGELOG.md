@@ -4,6 +4,34 @@
 
 ## 未发布
 
+### 2026-12-22
+
+#### 新增
+
+- S570 串口和 Wi-Fi 新增 `set_magnetic_diagnostic_enabled()`（`0x09`）、`get_magnetic_diagnostic_enabled()`（`0x0A`）、`get_magnetic_diagnostic_data()`（`0x0B`）和 `get_joint_firmware_version()`（`0x0C`）。
+- 新增 `get_basic_patch_version()` 和 `get_atom_patch_version(arm)`，返回整数修正版本号。旧固件未返回修正版本号时返回 `None`。
+- S570 串口和 Wi-Fi 构造函数追加 `debug=False`，与 Pro450 共用 `setup_logging(debug)`。开启时记录十六进制收发帧、读取超时、Wi-Fi 对端关闭连接和无效帧原因，并沿用已有日志配置。
+- 新增 S570 中文 Python API 文档及文档目录入口，参照 Pro450 按接口列出功能、参数和返回值，覆盖连接、数据读取、固件版本、磁片诊断和调试日志。
+- 新增 S570 英文 Python API 文档及目录入口，中英文文档均将三个磁片诊断接口（`0x09`～`0x0B`）和关节固件版本查询（`0x0C`）标为内部接口。
+
+#### 变更
+
+- S570 的 `Exoskeleton` 和 `ExoskeletonSocket` 各自管理连接，并通过 `protocol.xxx` 共用 `exoskeleton_protocol.py` 的指令常量、组帧、收包、校验和解码。`exoskeleton.py` 显式转导出原有常量和协议函数，保留旧导入路径。
+- `get_basic_version()` 和 `get_atom_version()` 支持新旧版本回包，并保留主次版本浮点返回值。
+- 将 S570 串口和 Wi-Fi 的构造参数及公开 API 文档字符串统一为 Google 风格，说明返回值和参数错误。
+- 移除 Wi-Fi 跨模块复用的协议函数和指令常量的前导下划线，消除针对这些引用的 IDE 私有成员访问提示。
+- S570 串口和 Wi-Fi 的参数校验由 `error.py` 的 `calibration_parameters()` 处理，移除协议模块中未使用的 `validate_*` 转发函数。参数校验失败抛出继承 `ValueError` 的 `ExoskeletonDataException`，消息包含实际类名、参数名、允许值及收到的值。原有校验规则和组帧时的 `TypeError` 行为保持不变。
+- S570 校验使用单个 `class_name` 参数匹配 `Exoskeleton` 或 `ExoskeletonSocket`，并在错误消息中显示同一个类名。
+- 共享日志格式显示完整级别名称，例如 `DEBUG` 和 `WARNING`，保留时间戳、模块名和消息布局。
+
+#### 修复
+
+- S570 串口和 Wi-Fi 按帧长度读取响应，校验命令字和帧尾，支持分段到达的回包。读取超时默认 1 秒，可通过构造参数 `timeout` 设置。`get_all_data()` 保持 `0x01` 请求及双臂数据的返回结构。
+
+#### 验证
+
+- S570 模拟链路专项测试及 `common_read_regression_test.py`、`test_utils.py` 共 135 项通过，覆盖默认静默、沿用已有日志配置、收发日志及失败原因、参数校验、导入兼容、新旧版本回包、新指令及双臂数据解析。
+
 ### 2026-12-11
 
 #### 新增

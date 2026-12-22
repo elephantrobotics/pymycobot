@@ -83,6 +83,9 @@ class MyCobot630ProDataException(Exception):
 class MyCobotPro450DataException(Exception):
     pass
 
+class ExoskeletonDataException(ValueError):
+    """An invalid parameter was supplied to an S570 exoskeleton API."""
+
 class ultraArmP340DataException(Exception):
     pass
 
@@ -2772,6 +2775,44 @@ def calibration_parameters(**kwargs):
                     raise MyAgvDataException(f"turn angular speed must have at most 2 decimal places, got {value}")
                 if not (robot_limit[class_name]["angular_speed_min"] <= float(value) <= robot_limit[class_name]["angular_speed_max"]):
                     raise MyAgvDataException(f"turn angular speed must be between {robot_limit[class_name]['angular_speed_min']} and {robot_limit[class_name]['angular_speed_max']} rad/s, got {value}")
+
+    elif class_name in ("Exoskeleton", "ExoskeletonSocket"):
+        for parameter in parameter_list[1:]:
+            value = kwargs[parameter]
+            if parameter == "legacy_arm":
+                if value not in (1, 2):
+                    raise ExoskeletonDataException(
+                        f"{class_name}: arm must be 1 or 2, got {value!r}"
+                    )
+            elif parameter == "legacy_arm_and_joint":
+                arm, joint_id = value
+                if arm not in (1, 2):
+                    raise ExoskeletonDataException(
+                        f"{class_name}: arm must be 1 or 2, got {arm!r}"
+                    )
+                if joint_id < 1 or joint_id > 7:
+                    raise ExoskeletonDataException(
+                        f"{class_name}: id must be from 1 to 7, "
+                        f"got {joint_id!r}"
+                    )
+            elif parameter == "arm":
+                if type(value) is not int or value not in (1, 2):
+                    raise ExoskeletonDataException(
+                        f"{class_name}: arm must be an integer 1 or 2, "
+                        f"got {value!r}"
+                    )
+            elif parameter == "enabled":
+                if not isinstance(value, int) or value not in (0, 1):
+                    raise ExoskeletonDataException(
+                        f"{class_name}: enabled must be 0 or 1, got {value!r}"
+                    )
+            elif parameter == "joint_id":
+                if type(value) is not int or not 1 <= value <= 7:
+                    raise ExoskeletonDataException(
+                        f"{class_name}: joint_id must be an integer "
+                        f"from 1 to 7, got {value!r}"
+                    )
+
 
 def restrict_serial_port(func):
     """

@@ -13,7 +13,7 @@ def setup_logging(debug=False):
         return root_logger
 
     debug_fomatter = logging.Formatter(
-        fmt="%(asctime)s.%(msecs)03d %(levelname).4s [%(name)s] %(message)s",
+        fmt="%(asctime)s.%(msecs)03d %(levelname)s [%(name)s] %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
     logger_handle = logging.StreamHandler()
