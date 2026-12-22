@@ -6,6 +6,8 @@ Create a `Mercury` instance for the robot model before calling the API.
 
 Interfaces normally return `-1` when a reply times out or no valid data is received. Serial or socket send errors still raise exceptions.
 
+For synchronous motion feedback, `0` means the target was reached; `1`–`7` indicate a joint limit; `10` indicates a decelerated stop and `11` a stopped command. `32`–`36` indicate coordinate motion errors and `49`–`52` drive errors. `-1` means no valid feedback; `-2` means motion stopped without an in-position response. An asynchronous return of `1` confirms sending, not arrival.
+
 **Mercury A1 (single arm):**
 
 ```python
@@ -29,6 +31,28 @@ print(right_arm.get_angles())
 ```
 
 ### 1. System Status
+
+#### `get_vr_mode()`
+
+- **Function:** Read the VR mode state.
+- **Return value:** `1` enabled; `0` disabled; `-1` if no valid reply is received.
+
+#### `set_vr_mode(mode)`
+
+- **Function:** Set VR mode.
+- **Parameter:** `mode`: `1` enabled; `0` disabled.
+- **Return value:** Device feedback; the exact success value is unconfirmed, normally `-1` if no valid reply.
+
+#### `get_model_direction()`
+
+- **Function:** Read the joint model directions.
+- **Return value:** J1–J7 directions: `1` in the motor direction, `0` opposite; `-1` if no valid reply is received.
+
+#### `set_model_direction(joint_id, direction)`
+
+- **Function:** Set a joint's model direction.
+- **Parameters:** `joint_id`: 1–7; `direction`: `1` in the motor direction, `0` opposite.
+- **Return value:** Device feedback; the exact success value is unconfirmed, normally `-1` if no valid reply.
 
 #### `get_system_version()`
 
@@ -85,6 +109,11 @@ print(right_arm.get_angles())
 - **Function:** Read the main communication serial baud rate using `Mercury` or `MercurySocket`.
 - **Return value:** Integer baud rate; `-1` if no valid reply is received.
 
+#### `get_quick_move_info()`
+
+- **Function:** Read quick motion information, including joint angles, coordinates and IO status.
+- **Return value:** Angles, coordinates and IO data; `-1` if no valid reply is received.
+- **Note:** The current parser replaces some IO fields with `0`; verify the returned format and IO values on hardware.
 
 ### 2. Overall Status
 
@@ -141,7 +170,7 @@ print(right_arm.get_angles())
   - `0`: Interpolation mode
   - `1`: Refresh mode
 
-#### `set_fresh_mode()`
+#### `set_fresh_mode(mode)`
 
 - **function:** Set command refresh mode
   
@@ -149,6 +178,95 @@ print(right_arm.get_angles())
   - `1`: Always execute the latest command first.
   - `0`: Execute instructions sequentially in the form of a queue.
 
+
+#### `is_init_calibration()`
+
+- **Function:** Check zero-position calibration. The current parser returns `1` if all joints are calibrated, otherwise individual joint states. The right arm also includes J13; verify the format against the firmware.
+- **Return value:** `1` if all are calibrated; otherwise a list of joint calibration states; `-1` if no valid reply is received.
+
+#### `set_limit_switch(limit_mode, state)`
+
+- **Function:** Set the position-error or motion-feedback limit switch; enabled by default and disabling is discouraged.
+- **Parameters:** `limit_mode`: `1` position error, `2` motion feedback; `state`: `0` off, `1` on.
+- **Return value:** `1` success, `0` invalid parameters; `-1` if not powered on or no valid reply.
+- **Note:** Availability on some models or firmware versions requires verification.
+
+#### `get_limit_switch()`
+
+- **Function:** Read the two position-error and motion-feedback switch states.
+- **Return value:** `[position error switch, motion feedback switch]`, each `0` off or `1` on; `-1` if no valid reply.
+- **Note:** Availability on some models or firmware versions requires verification.
+
+#### `power_on_only()`
+
+- **Function:** Power the arm and end only; call `power_on()` to enable motion control.
+- **Return value:** `1` indicates device confirmation; `-1` if no valid reply.
+
+#### `get_error_information()`
+
+- **Function:** Read the reason for a motion interruption; see the protocol feedback codes.
+- **Return value:** Motion error code; `0` means no error, `-1` means no valid reply.
+
+#### `clear_error_information()`
+
+- **Function:** Clear stored motion errors.
+- **Return value:** `1` indicates device confirmation; `-1` if no valid reply.
+
+#### `get_comm_error_counts(joint_id, _type)`
+
+- **Function:** Read communication error counts.
+- **Parameters:** `joint_id`: joint number; `_type`: `1` joint send, `2` joint receive, `3` tool send, `4` tool receive.
+- **Return value:** Communication error count; `-1` if no valid reply.
+
+#### `get_motors_run_err()`
+
+- **Function:** Read joint motor errors reported during motion.
+- **Return value:** Joint motor error information; nonzero errors are lists of bit numbers; `-1` if no valid reply.
+
+#### `get_collision_mode()`
+
+- **Function:** Read collision detection mode.
+- **Return value:** `0` disabled; `1` enabled; `-1` if no valid reply.
+
+#### `set_collision_mode(mode)`
+
+- **Function:** Set collision detection mode.
+- **Parameters:** `mode`: `0` disabled; `1` enabled.
+- **Return value:** `1` indicates device confirmation; `-1` if no valid reply.
+
+#### `set_collision_threshold(joint_id, threshold_value=100)`
+
+- **Function:** Set a joint collision threshold; lower values trigger more easily.
+- **Parameters:** `joint_id`: joint number; `threshold_value`: threshold percentage 50–250, default 100.
+- **Return value:** `1` indicates device confirmation; `-1` if no valid reply.
+
+#### `get_collision_threshold()`
+
+- **Function:** Read collision threshold percentages for all joints.
+- **Return value:** Joint collision threshold percentages; `-1` if no valid reply.
+- **Note:** Availability on some models or firmware versions requires verification.
+
+#### `set_pos_over_shoot(shoot_value)`
+
+- **Function:** Set the position-error threshold under professional guidance.
+- **Parameters:** `shoot_value`: position-error threshold in degrees; have a qualified person confirm the applicable range.
+- **Return value:** `1` success; `0` invalid parameter; `-1` if no valid reply.
+
+#### `get_pos_over_shoot()`
+
+- **Function:** Read the position-error threshold.
+- **Return value:** Position-error threshold in degrees; `-1` if no valid reply.
+
+#### `get_monitor_mode()`
+
+- **Function:** Read monitor mode.
+- **Return value:** `0` disabled; `1` enabled; `-1` if no valid reply.
+
+#### `set_monitor_mode(mode)`
+
+- **Function:** Set monitor mode.
+- **Parameters:** `mode`: `0` disabled; `1` enabled.
+- **Return value:** Device feedback; its exact meaning is unconfirmed, normally `-1` if no valid reply.
 
 ### 3.MDI Mode and Operation
 
@@ -241,7 +359,7 @@ print(right_arm.get_angles())
 #### `is_motor_pause()`
 
 - **Function:** Read motor pause status.
-- **Return value:** `1` - paused and resumable with `resume()`; `0` - not paused.
+- **Return value:** `1` paused and resumable with `resume()`; `0` not paused; `-1` if no valid reply is received.
 
 #### `resume()`
 
@@ -278,6 +396,105 @@ print(right_arm.get_angles())
   - `0` not moving
   - `-1` error
 
+#### `over_limit_return_zero()`
+
+- **Function:** Return to zero after a limit error. Do not send motion commands other than `stop()` until complete.
+- **Return value:** Device confirmation; normally `-1` if no valid reply is received.
+
+#### `set_control_mode(mode)`
+
+- **Function:** Set control mode; motion commands are unavailable in torque mode.
+- **Parameters:** `mode`: `0` position mode, `1` torque mode.
+- **Return value:** `1` success, `0` invalid parameters; `-1` if no valid reply.
+- **Note:** Availability on some models or firmware versions requires verification.
+
+#### `get_control_mode()`
+
+- **Function:** Read control mode.
+- **Return value:** `0` position mode; `1` torque mode; `-1` if no valid reply.
+
+#### `get_max_speed(mode)`
+
+- **Function:** Read maximum speed.
+- **Parameters:** `mode`: `0` joint, `1` Cartesian.
+- **Return value:** Speed in °/s for joints or mm/s for Cartesian motion; `-1` if no valid reply.
+- **Note:** Availability on some models or firmware versions requires verification.
+
+#### `set_max_speed(mode, max_speed)`
+
+- **Function:** Set maximum speed.
+- **Parameters:** `mode`: `0` joint, `1` Cartesian; `max_speed`: 1–150 °/s for joints, 1–200 mm/s for coordinates.
+- **Return value:** `1` indicates device confirmation; `-1` if no valid reply.
+- **Note:** Availability on some models or firmware versions requires verification.
+
+#### `get_max_acc(mode)`
+
+- **Function:** Read maximum acceleration.
+- **Parameters:** `mode`: `0` joint, `1` Cartesian.
+- **Return value:** Acceleration in °/s² for joints or mm/s² for Cartesian motion; `-1` if no valid reply.
+- **Note:** Availability on some models or firmware versions requires verification.
+
+#### `set_max_acc(mode, max_acc)`
+
+- **Function:** Set maximum acceleration.
+- **Parameters:** `mode`: `0` joint, `1` Cartesian; `max_acc`: 1–200 °/s² for joints, 1–400 mm/s² for coordinates.
+- **Return value:** `1` indicates device confirmation; `-1` if no valid reply.
+
+#### `set_identify_mode(mode)`
+
+- **Function:** Set dynamic-parameter identification mode.
+- **Parameters:** `mode`: `1` enabled; `0` disabled.
+- **Return value:** Device feedback; its exact meaning is unconfirmed, normally `-1` if no valid reply.
+- **Note:** Supported on A1; B1/X1 firmware applicability and actual response format require verification.
+
+#### `get_identify_mode()`
+
+- **Function:** Read dynamic-parameter identification mode.
+- **Return value:** `1` enabled; `0` disabled; `-1` if no valid reply.
+- **Note:** Supported on A1; B1/X1 firmware applicability and actual response format require verification.
+
+#### `fourier_trajectories(trajectory)`
+
+- **Function:** Execute a dynamic-identification trajectory.
+- **Parameters:** `trajectory`: 0–4; `0` is the A1 single-arm trajectory, `1`–`3` are X1 left-arm trajectories, and `4` is the X1 right-arm trajectory.
+- **Return value:** Device feedback; its exact meaning is unconfirmed, normally `-1` if no valid reply.
+- **Note:** Supported on A1; B1/X1 firmware applicability and actual response format require verification.
+
+#### `get_dynamic_parameters(add)`
+
+- **Function:** Read a dynamic parameter.
+- **Parameters:** `add`: parameter address 0–62.
+- **Return value:** Dynamic parameter value, decoded as the raw value divided by 1000; `-1` if no valid reply.
+- **Note:** Supported on A1; B1/X1 firmware applicability and actual response format require verification.
+
+#### `set_dynamic_parameters(add, data)`
+
+- **Function:** Set a dynamic parameter.
+- **Parameters:** `add`: parameter address 0–62; `data`: parameter value, multiplied by 1000 for sending.
+- **Return value:** Device feedback; its exact meaning is unconfirmed, normally `-1` if no valid reply.
+- **Note:** Supported on A1; B1/X1 firmware applicability and actual response format require verification.
+
+#### `get_fusion_parameters(rank_mode)`
+
+- **Function:** Read a velocity-fusion planning parameter.
+- **Parameters:** `rank_mode`: 1 joint speed, 2 joint acceleration, 3 coordinate speed, 4 coordinate acceleration.
+- **Return value:** Value returned by the device; normally `-1` if no valid reply is received.
+- **Note:** Supported on A1; B1/X1 firmware applicability and actual response format require verification.
+
+#### `set_fusion_parameters(rank_mode, value)`
+
+- **Function:** Set a velocity-fusion planning parameter.
+- **Parameters:** `rank_mode`: 0 restore defaults, 1 joint speed, 2 joint acceleration, 3 coordinate speed, 4 coordinate acceleration; `value`: 0–10000.
+- **Return value:** Device feedback; its exact meaning is unconfirmed, normally `-1` if no valid reply.
+- **Note:** Supported on A1; B1/X1 firmware applicability and actual response format require verification.
+
+#### `write_waist_sync(current_angle, target_angle, speed)`
+
+- **Function:** Coordinate waist motion between arms.
+- **Parameters:** `current_angle`: current waist angle; `target_angle`: target waist angle; `speed`: 1–100.
+- **Return value:** `1` indicates device confirmation; `-1` if no valid reply.
+- **Note:** Availability on some models or firmware versions requires verification.
+
 ### 4. JOG Mode and Operation
 
 #### `jog_angle(joint_id, direction, speed)`
@@ -312,6 +529,33 @@ print(right_arm.get_angles())
   - `increment`: Incremental movement based on the current position coord
   - `speed`: 1 ~ 100
 
+#### `jog_rpy(axis, direction, speed, _async=True)`
+
+- **Function:** Rotate about a fixed base-frame axis.
+- **Parameters:** `axis`: `1` Roll, `2` Pitch, `3` Yaw; `direction`: `1` forward, `0` reverse; `speed`: 1–100; `_async`: asynchronous, default `True`.
+- **Return value:** Asynchronous send returns `1`; synchronous calls return motion feedback, or `-1` if no valid reply.
+
+#### `jog_base_rpy(axis, direction, speed, _async=True)`
+
+- **Function:** Rotate about a fixed Base-frame axis.
+- **Parameters:** `axis`: `1` Roll, `2` Pitch, `3` Yaw; `direction`: `1` forward, `0` reverse; `speed`: 1–100; `_async`: asynchronous, default `True`.
+- **Return value:** Asynchronous send returns `1`; synchronous calls return motion feedback, or `-1` if no valid reply.
+- **Note:** Serial connections must use `/dev/left_arm` or `/dev/right_arm`; some interfaces require specific joints or firmware.
+
+#### `jog_base_coord(axis, direction, speed, _async=True)`
+
+- **Function:** Jog continuously in the Base frame.
+- **Parameters:** `axis`: 1–6; `direction`: 0/1; `speed`: 1–100; `_async`: asynchronous, default `True`.
+- **Return value:** Asynchronous send returns `1`; synchronous calls return motion feedback, or `-1` if no valid reply.
+- **Note:** Serial connections must use `/dev/left_arm` or `/dev/right_arm`; some interfaces require specific joints or firmware. Availability on some models or firmware versions requires verification.
+
+#### `jog_base_increment_coord(axis_id, increment, speed, _async=True)`
+
+- **Function:** Jog incrementally in the Base frame.
+- **Parameters:** `axis_id`: 1–6; `increment`: coordinate displacement; `speed`: 1–100; `_async`: asynchronous, default `True`.
+- **Return value:** Asynchronous send returns `1`; synchronous calls return motion feedback, or `-1` if no valid reply.
+- **Note:** The current implementation accesses the serial-port object directly; calling it on `MercurySocket` may raise an error. Serial connections must use `/dev/left_arm` or `/dev/right_arm`; some interfaces require specific joints or firmware.
+
 ### 5. Coordinate controlled attitude deviation angle
 
 #### `get_solution_angles()`
@@ -345,38 +589,21 @@ print(right_arm.get_angles())
   - ` joint_id` : Enter joint ID (range 1-7)
 - **Return value:** `float` Angle value
 
-#### `set_joint_min(id, angle)`
+#### `set_joint_min_angle(joint_id, degree)`
 
 - **function:** Set minimum joint angle limit
 - **Parameters:**
-  - `id` : Enter joint ID (range 1-7)
-  - `angle`: Refer to the limit information of the corresponding joint in the [send_angle()](#send_angleid-degree-speed) interface, which must not be less than the minimum value
+  - `joint_id`: Joint ID.
+  - `degree`: Minimum angle in degrees, within the joint's permitted range.
 
-#### `set_joint_max(id, angle)`
+#### `set_joint_max_angle(joint_id, degree)`
 
-- **function:** Set minimum joint angle limit
+- **function:** Set maximum joint angle limit
 - **Parameters:**
-  - `id` : Enter joint ID (range 1-7)
-  - `angle`: Refer to the limit information of the corresponding joint in the [send_angle()](#send_angleid-degree-speed) interface, which must not be greater than the maximum value
+  - `joint_id`: Joint ID.
+  - `degree`: Maximum angle in degrees, within the joint's permitted range.
 
 ### 7. Joint motor control
-
-#### `is_servo_enable(servo_id)`
-
-- **function:** Detecting joint connection status
-- **Parameters:** ` servo id` 1-7
-- **Return value:**
-  - `1`: Connection successful
-  - `0`: not connected
-  - `-1`: error
-
-#### `is_all_servo_enable()`
-
-- **function:** Detect the status of all joint connections
-- **Return value:**
-  - `1`: Connection successful
-  - `0`: not connected
-  - `-1`: error
 
 #### `set_servo_calibration(servo_id)`
 
@@ -403,14 +630,6 @@ print(right_arm.get_angles())
   - `0`: focus failed
   - `-1`: error
 
-#### `set_break（joint_id, value）`
-
-- **function:** Set break point
-- **Parameters**：
-  - `joint_id`: int. joint id 1 - 7
-  - `value`: int. 0 - disable, 1 - enable
-- **Return value:** 0 : faile; 1 : success
-
 #### `get_servo_speeds()`
 
 - **function**：Get the movement speed of all joints
@@ -432,6 +651,80 @@ print(right_arm.get_angles())
 - **Parameters**：
   - `joint_id`: int. joint id 1 - 7
 
+#### `get_zero_pos()`
+
+- **Function:** Read zero-position encoder values. The left arm covers J1–J7; the right arm also includes J13.
+- **Return value:** List of zero-position encoder values; `-1` if no valid reply is received.
+
+#### `clear_encoder_error(joint_id)`
+
+- **Function:** Clear an encoder error on the specified joint. Use this only for a confirmed encoder error and recheck status afterwards.
+- **Parameters:** `joint_id`: joint number.
+- **Return value:** `1` indicates device confirmation; `-1` if no valid reply.
+- **Models:** B1 and X1; not supported on A1.
+
+#### `set_break(joint_id, value)`
+
+- **Function:** Set the joint brake switch. `value` is `0` or `1`; the switch direction requires hardware verification.
+- **Parameters:** `joint_id`: joint number; `value`: `0` or `1`; the switch direction requires hardware verification.
+- **Return value:** `1` success; `0` invalid parameter; `-1` if no valid reply.
+
+#### `get_servo_encoder(joint_id)`
+
+- **Function:** Read the encoder value of the specified joint.
+- **Parameters:** `joint_id`: joint number.
+- **Return value:** Encoder value for the specified joint; `-1` if no valid reply.
+
+#### `get_servo_encoders()`
+
+- **Function:** Read all joint encoder values.
+- **Return value:** Joint encoder values; `-1` if no valid reply.
+
+#### `set_torque_comp(joint_id, comp_value=100)`
+
+- **Function:** Set a joint torque compensation coefficient.
+- **Parameters:** `joint_id`: joint number; `comp_value`: torque compensation percentage 0–250, default 100.
+- **Return value:** `1` indicates device confirmation; `-1` if no valid reply.
+
+#### `get_torque_comp()`
+
+- **Function:** Read torque compensation percentages for all joints.
+- **Return value:** Joint torque compensation percentages; `-1` if no valid reply.
+
+#### `set_servo_cw(head_id, err_angle)`
+
+- **Function:** Set the J11/J12 in-position error angle.
+- **Parameters:** `head_id`: `11` or `12`; `err_angle`: 0–5°.
+- **Return value:** `1` success; `0` invalid parameter; `-1` if no valid reply.
+- **Note:** Serial connections must use `/dev/left_arm` or `/dev/right_arm`; some interfaces require specific joints or firmware.
+
+#### `get_servo_cw(head_id)`
+
+- **Function:** Read the J11/J12 in-position error angle.
+- **Parameters:** `head_id`: `11` or `12`.
+- **Return value:** Error angle in degrees; `-1` if no valid reply.
+- **Note:** Serial connections must use `/dev/left_arm` or `/dev/right_arm`; some interfaces require specific joints or firmware.
+
+#### `clear_waist_queue()`
+
+- **Function:** Clear the J11–J13 point queue; the robot stops. Port restrictions apply.
+- **Return value:** `1` indicates device confirmation; `-1` if no valid reply.
+- **Note:** Serial connections must use `/dev/left_arm` or `/dev/right_arm`; some interfaces require specific joints or firmware.
+
+#### `get_servo_data(servo_id, address, mode)`
+
+- **Function:** Read J11/J12 servo parameters.
+- **Parameters:** `servo_id`: `11` or `12`; `address`: 5–69; `mode`: `1` one byte, `2` two bytes.
+- **Return value:** Parameter value; `-1` if no valid reply.
+- **Note:** Availability on some models or firmware versions requires verification.
+
+#### `set_servo_data(servo_id, address, value, mode)`
+
+- **Function:** Set J11/J12 servo parameters.
+- **Parameters:** `servo_id`: `11` or `12`; `address`: 5–69; `value`: parameter value; `mode`: `1` one byte, `2` two bytes.
+- **Return value:** Device feedback; the success value is unconfirmed, normally `-1` if no valid reply.
+- **Note:** Availability on some models or firmware versions requires verification.
+
 ### 8. Robotic arm end IO control
 
 #### `set_digital_output(pin_no, pin_signal)`
@@ -446,6 +739,12 @@ print(right_arm.get_angles())
 - **function:** read IO statue
 - **Parameters**: `pin_no` (int)
 - **Return value**: signal
+
+#### `get_digital_inputs()`
+
+- **Function:** Read tool IN1, IN2 and button states.
+- **Return value:** Tool IN1, IN2 and button states; `-1` if no valid reply.
+- **Note:** Supported on A1; B1/X1 firmware applicability and actual response format require verification.
 
 ### 9. Robotic arm end gripper control
 
@@ -514,6 +813,17 @@ print(right_arm.get_angles())
   - 0: Transparent transmission mode
   - 1: normal mode
 
+#### `set_electric_gripper(mode)`
+
+- **Function:** Control electric gripper opening and closing; initialize before first use.
+- **Parameters:** `mode`: `0` open, `1` close.
+- **Return value:** Device feedback; its exact meaning is unconfirmed, normally `-1` if no valid reply.
+
+#### `init_electric_gripper()`
+
+- **Function:** Initialize the electric gripper.
+- **Return value:** Device feedback; its exact meaning is unconfirmed, normally `-1` if no valid reply.
+
 ### 10. Button function at the end of the robot arm
 
 #### `is_btn_clicked()`
@@ -559,6 +869,32 @@ print(right_arm.get_angles())
 #### `drag_teach_execute()`
 
 - **function:** Start dragging the teach-in point, executing it only once.
+
+#### `get_drag_fifo()`
+
+- **Function:** Pop a point from the sampling queue.
+- **Return value:** List of sampled angles; `-1` if no valid reply.
+
+#### `set_drag_fifo(angles)`
+
+- **Function:** Push joint angles into the sampling queue.
+- **Parameters:** `angles`: seven joint angles in degrees.
+- **Return value:** Device feedback; its exact meaning is unconfirmed, normally `-1` if no valid reply.
+
+#### `get_drag_fifo_len()`
+
+- **Function:** Read the sampling queue length.
+- **Return value:** Sampling queue length; `-1` if no valid reply.
+
+#### `is_drag_fifo_empty()`
+
+- **Function:** Read execution queue status: `0` empty and `1` nonempty.
+- **Return value:** `0` empty; `1` nonempty; `-1` if no valid reply.
+
+#### `drag_teach_clean()`
+
+- **Function:** Clear recorded drag-teaching points.
+- **Return value:** `1` indicates device confirmation; `-1` if no valid reply.
 
 ### 12. Cartesian space coordinate parameter setting
 
@@ -622,6 +958,32 @@ print(right_arm.get_angles())
   - `0` - flange
   - `1` - tool
 
+#### `get_base_coords()`
+
+- **Function:** Read coordinates in the dual-arm Base frame.
+- **Return value:** `[x, y, z, rx, ry, rz]`; `-1` if no valid reply.
+- **Note:** Serial connections must use `/dev/left_arm` or `/dev/right_arm`; some interfaces require specific joints or firmware. Availability on some models or firmware versions requires verification.
+
+#### `send_base_coord(coord_id, base_coord, speed, _async=False)`
+
+- **Function:** Send one Base coordinate.
+- **Parameters:** `coord_id`: 1–6 for x, y, z, rx, ry, rz; `base_coord`: target; `speed`: 1–100; `_async`: asynchronous, default `False`.
+- **Return value:** Asynchronous send returns `1`; synchronous calls return motion feedback, or `-1` if no valid reply.
+- **Note:** The current implementation accesses the serial-port object directly; calling it on `MercurySocket` may raise an error. Serial connections must use `/dev/left_arm` or `/dev/right_arm`; some interfaces require specific joints or firmware. Availability on some models or firmware versions requires verification.
+
+#### `send_base_coords(base_coords, speed, _async=False)`
+
+- **Function:** Send six Base coordinates.
+- **Parameters:** `base_coords`: `[x, y, z, rx, ry, rz]`; `speed`: 1–100; `_async`: asynchronous, default `False`.
+- **Return value:** Asynchronous send returns `1`; synchronous calls return motion feedback, or `-1` if no valid reply.
+- **Note:** The current implementation accesses the serial-port object directly; calling it on `MercurySocket` may raise an error. Serial connections must use `/dev/left_arm` or `/dev/right_arm`; some interfaces require specific joints or firmware. Availability on some models or firmware versions requires verification.
+
+#### `solve_inv_kinematics(new_coords, old_angles)`
+
+- **Function:** Calculate inverse kinematics from target coordinates and current joint angles.
+- **Parameters:** `new_coords`: target `[x, y, z, rx, ry, rz]`; `old_angles`: seven current joint angles.
+- **Return value:** List of inverse-kinematics angles; may return `No solution for conversion` if unsolvable, or `-1` if no valid reply.
+
 ### 13. Circular motion
 
 #### `write_move_c(transpoint, endpoint, speed)`
@@ -632,16 +994,23 @@ print(right_arm.get_angles())
   `endpoint (list)`：Arc endpoint coordinates
   ` speed(int)`： 1 ~ 100
 
+#### `write_move_c_r(coords, r, speed, rank=0)`
+
+- **Function:** Execute circular motion with a specified radius.
+- **Parameters:** `coords`: target `[x, y, z, rx, ry, rz]`; `r`: radius 0–655.5; `speed`: 1–100; `rank`: 0–2, default 0; 0 default, 1 major arc, 2 minor arc.
+- **Return value:** Motion feedback; `-1` if no valid reply.
+- **Note:** Supported on A1; B1/X1 firmware applicability and actual response format require verification.
+
 ### 14. Set bottom IO input/output status
 
-#### `set_basic_output(pin_no, pin_signal)`
+#### `set_base_io_output(pin_no, pin_signal)`
 
 - **function**：Set Base IO Output
 - **Parameters**：
   - `pin_no` (`int`) Pin port number, range 1 ~ 6
   - `pin_signal` (`int`): 0 - low. 1 - high
 
-#### `get_basic_input(pin_no)`
+#### `get_base_io_input(pin_no)`
 
 - **function:** Read base IO input, range 1 ~ 6
 - **Parameters:**
@@ -661,24 +1030,25 @@ print(right_arm.get_angles())
 
 #### `tool_serial_available()`
 
-- **function:** Set up 485 communication
-- **Return value:** 0-Normal 1-Robot triggered collision detection
+- **function:** Read the available 485 buffer length.
+- **Return value:** Number of bytes available, 0–255.
 
-#### `tool_serial_read_data()`
+#### `tool_serial_read_data(data_len)`
 
 - **function:** Read fixed length data. Before reading, read the buffer length first. After reading, the data will be cleared
 - **Parameters**： data_len (int): The number of bytes to be read, range 1 ~ 45
-- **Return value:** 0 : not set 1 : Setup completed
+- **Return value:** The data read from the buffer.
 
-#### `tool_serial_write_data()`
+#### `tool_serial_write_data(command)`
 
 - **function:** End 485 sends data， Data length range is 1 ~ 45 bytes
-- **Return value:** 0-Normal 1-Robot triggered collision detection
+- **Parameters:** `command`: data to send, 1–45 bytes.
+- **Return value:** Number of bytes sent.
 
 #### `tool_serial_flush()`
 
 - **function:** Clear 485 buffer
-- **Return value:** 0-Normal 1-Robot triggered collision detection
+- **Return value:** The protocol does not specify a return value.
 
 #### `tool_serial_peek()`
 

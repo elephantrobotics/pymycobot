@@ -1047,7 +1047,7 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
         """Set VR mode
 
         Args:
-            mode (int): 0 - open, 1 - close
+            mode (int): For Mercury, 1 - enabled, 0 - disabled.
         """
         self.calibration_parameters(class_name=self.__class__.__name__, vr_mode=mode)
         return self._mesg(ProtocolCode.SET_VR_MODE, mode)
@@ -1062,7 +1062,7 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
 
         Args:
             joint_id (int): joint ID, 1 ~ 7.
-            direction (int): 0 - forward, 1 - backward
+            direction (int): For Mercury, 1 - same as motor direction, 0 - opposite.
         """
         self.calibration_parameters(class_name=self.__class__.__name__, joint_id=joint_id, direction=direction)
         return self._mesg(ProtocolCode.SET_MODEL_DIRECTION, joint_id, direction)
@@ -1810,7 +1810,7 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
         """Set the kinetic parameter identification mode
 
         Args:
-            mode (int): 0 - open. 1 - close
+            mode (int): For Mercury A1, 1 - enabled, 0 - disabled.
         """
         self.calibration_parameters(class_name=self.__class__.__name__, mode=mode)
         return self._mesg(ProtocolCode.SET_IDENTIFY_MODE, mode)
