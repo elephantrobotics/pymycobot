@@ -175,7 +175,9 @@ def decode_diagnostic_data(data, arm):
 
 
 def decode_joint_firmware_version(data, arm, joint_id):
-    """Decode the reported GD32 firmware version."""
+    """Decode the GD32 version or return -1 when the read fails."""
     if data is None or len(data) != 4 or data[:2] != bytes((arm, joint_id)):
-        return None
+        return -1
+    if data[2:] == b"\x00\x00":
+        return -1
     return "{}.{}".format(data[2], data[3])

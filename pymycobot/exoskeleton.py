@@ -307,8 +307,8 @@ class Exoskeleton:
             joint_id (int): Joint identifier from 1 to 7.
 
         Returns:
-            str or None: A dotted major/minor version, such as "3.10", or None
-            if no valid reply is received.
+            str or int: A dotted major/minor version, such as "3.10", or -1
+            on a timeout, an invalid reply, or a 00 00 failure placeholder.
 
         Raises:
             ExoskeletonDataException: The arm or joint identifier is out

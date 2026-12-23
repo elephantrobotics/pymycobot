@@ -256,6 +256,8 @@ def test_preserves_legacy_and_strict_validation(connection):
 
 @pytest.mark.parametrize("response", [
     "",
+    "00 00 00",
+    "80 00 00",
     "fe fe",
     "fe ff 06 0c 02 07 03 0a fa",
     "fe fe 01",
@@ -265,11 +267,25 @@ def test_preserves_legacy_and_strict_validation(connection):
     "fe fe 05 0c 02 07 03 fa",
     "fe fe 06 0c 01 07 03 0a fa",
     "fe fe 06 0c 02 06 03 0a fa",
+    "fe fe 06 0c 02 07 00 00 fa",
 ])
-def test_invalid_frames_are_rejected(connection, response):
+def test_joint_firmware_version_read_failure(connection, response):
     controller, link = connection
     link.pending.extend(bytes.fromhex(response))
-    assert controller.get_joint_firmware_version(2, 7) is None
+    assert controller.get_joint_firmware_version(2, 7) == -1
+
+
+@pytest.mark.parametrize("version_bytes,expected", [
+    ("03 09", "3.9"),
+    ("03 00", "3.0"),
+    ("00 09", "0.9"),
+])
+def test_joint_firmware_version_preserves_valid_versions(
+    connection, version_bytes, expected
+):
+    controller, link = connection
+    link.reply(0x0C, b"\x02\x06" + bytes.fromhex(version_bytes))
+    assert controller.get_joint_firmware_version(2, 6) == expected
 
 
 def test_invalid_version_and_legacy_ack(connection):

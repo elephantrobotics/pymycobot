@@ -119,7 +119,7 @@ print(s570.get_all_data())
 - **Parameters**
   - `arm` is the arm identifier. Use integer `1` for the left arm or `2` for the right arm.
   - `joint_id` is the joint identifier, an integer from `1` to `7`.
-- **Return value** A version string, such as `"3.10"`.
+- **Return value** A version string on success, such as `"3.10"`. Returns the integer `-1` on a read timeout, an invalid response, or the `00 00` firmware failure placeholder.
 
 ### 5. Magnetic Diagnostics
 
@@ -152,6 +152,6 @@ print(s570.get_all_data())
 
 ### 6. Return Values, Exceptions, and Debug Logging
 
-- **Return value** Device methods return `None` on a read timeout or invalid response. Use `result is None` when checking for a missing patch version or diagnostic switch value, since `0` is valid.
+- **Return value** On a read timeout or invalid response, `get_joint_firmware_version()` returns `-1` and the other device methods return `None`. Use `result is None` when checking for a missing patch version or diagnostic switch value, since `0` is valid.
 - **Exception** The SDK raises `ExoskeletonDataException` when it rejects an invalid parameter. This exception inherits from `ValueError`. Its message includes the class name, parameter name, allowed values, and received value.
 - **Debug logging** Pass `debug=True` when creating the connection to log hexadecimal request and response frames, read timeouts, and invalid frame reasons. The default format displays the full `DEBUG` level name. The logger names are `pymycobot.exoskeleton` for serial and `pymycobot.exoskeletonsocket` for Wi-Fi. If the application already has logging handlers, the SDK uses the existing configuration.
