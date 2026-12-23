@@ -2812,6 +2812,11 @@ def calibration_parameters(**kwargs):
                         f"{class_name}: joint_id must be an integer "
                         f"from 1 to 7, got {value!r}"
                     )
+            elif parameter == "output" and not isinstance(value, bool):
+                raise ExoskeletonDataException(
+                    f"{class_name}: output must be a bool (True or False), "
+                    f"got {type(value).__name__}"
+                )
 
 
 def restrict_serial_port(func):

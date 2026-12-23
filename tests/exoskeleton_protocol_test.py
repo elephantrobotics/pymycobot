@@ -158,6 +158,50 @@ def test_diagnostics_and_joint_version(connection):
     ]
 
 
+def test_magnetic_diagnostics_optional_output_preserves_data(connection, capsys):
+    controller, link = connection
+    payload = bytes.fromhex("02 33 80 02 e1 08 15 08 34 20 17 08 98") + bytes(16)
+    expected = [(0x33, 128, 737), (0x08, 21, 2100), (0x20, 23, 2200)] + [(0, 0, 0)] * 4
+    link.reply(0x0B, payload)
+    link.reply(0x0B, payload)
+    link.reply(0x0B, payload)
+
+    assert controller.get_magnetic_diagnostic_data(2) == expected
+    assert controller.get_magnetic_diagnostic_data(2, False) == expected
+    assert capsys.readouterr().out == ""
+    assert controller.get_magnetic_diagnostic_data(2, True) == expected
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:3] == [
+        "右臂 J1：检测到磁铁，固件标记磁场偏弱（AGC=128，磁力值=737）",
+        "右臂 J2：未检测到磁铁，固件标记磁场偏强（AGC=21，磁力值=2100）",
+        "右臂 J3：检测到磁铁，固件未标记磁场偏弱或偏强（AGC=23，磁力值=2200）",
+    ]
+    assert lines[3:] == [f"右臂 J{joint}：无有效诊断数据" for joint in range(4, 8)]
+    assert link.sent == [bytes.fromhex("fe fe 03 0b 02 fa")] * 3
+
+
+def test_magnetic_diagnostics_optional_output_reports_missing_reply(connection, capsys):
+    controller, _ = connection
+
+    assert controller.get_magnetic_diagnostic_data(1, output=True) is None
+    assert capsys.readouterr().out.splitlines() == [
+        "左臂：无有效诊断数据（未收到有效回包）"
+    ]
+
+
+@pytest.mark.parametrize("output", [None, 0, 1, "True", print, [].append])
+def test_magnetic_diagnostics_rejects_non_boolean_before_sending(connection, output):
+    controller, link = connection
+
+    with pytest.raises(ExoskeletonDataException) as exc:
+        controller.get_magnetic_diagnostic_data(2, output=output)
+    assert str(exc.value) == (
+        f"{type(controller).__name__}: output must be a bool (True or False), "
+        f"got {type(output).__name__}"
+    )
+    assert link.sent == []
+
+
 @pytest.mark.parametrize("command,payload,args,version,patch", [
     (0x06, b"\x0a", (), 1.0, None),
     (0x06, b"\x0b\x00", (), 1.1, 0),

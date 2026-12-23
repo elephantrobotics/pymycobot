@@ -260,11 +260,13 @@ class ExoskeletonSocket:
             self._request(protocol.CMD_GET_MAGNETIC_DIAGNOSTIC_ENABLED, arm), arm
         )
 
-    def get_magnetic_diagnostic_data(self, arm):
+    def get_magnetic_diagnostic_data(self, arm, output=False):
         """Read magnetic diagnostic data after enabling it for the arm.
 
         Args:
             arm (int): Arm identifier, 1 for left or 2 for right.
+            output (bool): True prints Chinese diagnostic messages.
+                False disables the messages. Defaults to False.
 
         Returns:
             list or None: Seven (status, agc, magnitude) tuples in J1 through
@@ -273,12 +275,17 @@ class ExoskeletonSocket:
             report (0, 0, 0). Returns None if no valid reply is received.
 
         Raises:
-            ExoskeletonDataException: The arm identifier is out of range.
+            ExoskeletonDataException: The arm identifier is out of range or
+                output is not a bool.
         """
-        self._calibration_parameters(arm=arm)
-        return protocol.decode_diagnostic_data(
+        self._calibration_parameters(arm=arm, output=output)
+        data = protocol.decode_diagnostic_data(
             self._request(protocol.CMD_GET_MAGNETIC_DIAGNOSTIC_DATA, arm), arm
         )
+        if output:
+            for line in protocol.format_magnetic_diagnostic_lines(arm, data):
+                print(line)
+        return data
 
     def get_joint_firmware_version(self, arm, joint_id):
         """Read the GD32 firmware version of one joint.

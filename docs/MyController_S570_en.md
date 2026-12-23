@@ -130,7 +130,7 @@ print(s570.get_all_data())
 - **Parameters**
   - `arm` is the arm identifier. Use integer `1` for the left arm or `2` for the right arm.
   - `enabled` is the switch value. Use integer `0` to disable diagnostics or `1` to enable them.
-- **Return value** The switch value acknowledged by the firmware, either `0` or `1`.
+- **Return value** Returns `1` when diagnostics are successfully enabled, `0` when they are successfully disabled, or `None` on a read timeout or invalid response.
 
 #### `get_magnetic_diagnostic_enabled(arm)`
 
@@ -139,16 +139,26 @@ print(s570.get_all_data())
 - **Parameter** `arm` is the arm identifier. Use integer `1` for the left arm or `2` for the right arm.
 - **Return value** Seven switch values in J1 through J7 order. A value of `0` may also indicate that the firmware could not read the switch for that joint.
 
-#### `get_magnetic_diagnostic_data(arm)`
+#### `get_magnetic_diagnostic_data(arm, output=False)`
 
 - **Internal API** For internal use only.
-- **Prerequisite** Call `set_magnetic_diagnostic_enabled(arm, 1)` to enable diagnostics for that arm.
+- **Prerequisite** Call `set_magnetic_diagnostic_enabled(arm, 1)` to enable diagnostics for that arm before reading. The setting is lost when power is removed. Enable diagnostics again after a power cycle or restart.
 - **Function** Read magnetic diagnostic data for the selected arm.
-- **Parameter** `arm` is the arm identifier. Use integer `1` for the left arm or `2` for the right arm.
+- **Parameters**
+  - `arm` is the arm identifier. Use integer `1` for the left arm or `2` for the right arm.
+  - `output` is a boolean and defaults to `False`. Pass `True` to print a Chinese message for each joint with magnet detection, magnetic field flags, AGC, and magnitude. An all-zero reading is reported as no valid diagnostic data.
+- **Exception** A non-boolean `output` value, including `None`, an integer, or `print`, raises `ExoskeletonDataException` before the SDK sends the command.
 - **Return value** Seven `(status, agc, magnitude)` tuples in J1 through J7 order. A joint reports `(0, 0, 0)` if diagnostics are disabled or the read fails.
-  - In `status`, bit 5 indicates that a magnet was detected, bit 4 indicates a weak magnetic field, and bit 3 indicates a strong magnetic field.
+  - The first tuple item, `status`, is the status byte and contains three flags.
+    - `MD` is bit 5. A value of `1` means a magnet was detected.
+    - `ML` is bit 4. A value of `1` means the firmware flagged a weak magnetic field.
+    - `MH` is bit 3. A value of `1` means the firmware flagged a strong magnetic field.
   - `agc` is the automatic gain control reading.
   - `magnitude` is the unsigned magnetic magnitude formed from the high and low bytes.
+- **Return example** If a joint returns `(51, 128, 737)`, its `status` is `51` (`0x33`). Bits 5 and 4 are both set, indicating that a magnet was detected and the firmware flagged a weak magnetic field. The third value, `737`, is the magnetic magnitude.
+- **Output example** `data = s570.get_magnetic_diagnostic_data(2, True)` prints Chinese messages and still assigns the original return value to `data`.
+- **Normal reference values** `MD=1` and `ML=MH=0`, with AGC approximately `21` to `23`. Newer magnets typically report a magnitude of approximately `2050` to `2100`.
+- **Older magnet readings** The magnitude is typically below `2000`.
 
 ### 6. Return Values, Exceptions, and Debug Logging
 

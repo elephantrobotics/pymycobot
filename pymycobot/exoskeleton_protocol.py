@@ -174,6 +174,33 @@ def decode_diagnostic_data(data, arm):
     ]
 
 
+def format_magnetic_diagnostic_lines(arm, data):
+    """Yield Chinese diagnostic messages for a decoded arm response."""
+    arm_name = "左臂" if arm == 1 else "右臂"
+    if data is None:
+        yield f"{arm_name}：无有效诊断数据（未收到有效回包）"
+        return
+
+    for joint_id, (status, agc, magnitude) in enumerate(data, start=1):
+        joint = f"{arm_name} J{joint_id}"
+        if (status, agc, magnitude) == (0, 0, 0):
+            yield f"{joint}：无有效诊断数据"
+            continue
+
+        magnet = "检测到磁铁" if status & 0x20 else "未检测到磁铁"
+        field_flags = [
+            label
+            for mask, label in ((0x10, "磁场偏弱"), (0x08, "磁场偏强"))
+            if status & mask
+        ]
+        field = (
+            "固件标记" + "、".join(field_flags)
+            if field_flags
+            else "固件未标记磁场偏弱或偏强"
+        )
+        yield f"{joint}：{magnet}，{field}（AGC={agc}，磁力值={magnitude}）"
+
+
 def decode_joint_firmware_version(data, arm, joint_id):
     """Decode the GD32 version or return -1 when the read fails."""
     if data is None or len(data) != 4 or data[:2] != bytes((arm, joint_id)):
