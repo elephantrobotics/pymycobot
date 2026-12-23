@@ -435,14 +435,37 @@ def test_joint_firmware_version_preserves_valid_versions(
     assert controller.get_joint_firmware_version(2, 6) == expected
 
 
-def test_invalid_version_and_legacy_ack(connection):
+@pytest.mark.parametrize("method, args, command, request_frame", [
+    ("set_zero", (2, 7), "04", "fe fe 04 04 02 07 fa"),
+    ("set_color", (2, 255, 0, 0), "05", "fe fe 06 05 02 ff 00 00 fa"),
+    ("set_atom_matrix", (2,), "08", "fe fe 03 08 02 fa"),
+])
+@pytest.mark.parametrize("reply, expected", [
+    ("fe fe 03 {command} 01 fa", 1),
+    ("", None),
+    ("fe fe 03 {command} 01 fb", None),
+    ("fe fe 03 {command} 00 fa", None),
+    ("fe fe 04 {command} 01 01 fa", None),
+])
+def test_settings_return_integer_ack_or_none(
+    connection, method, args, command, request_frame, reply, expected
+):
+    controller, link = connection
+    link.pending.extend(bytes.fromhex(reply.format(command=command)))
+
+    result = getattr(controller, method)(*args)
+    assert result == expected
+    if expected is not None:
+        assert type(result) is int
+    assert link.sent == [bytes.fromhex(request_frame)]
+
+
+def test_invalid_version_replies(connection):
     controller, link = connection
     link.reply(0x07, b"\x01\x0b\x00")
     link.reply(0x07, b"\x01\x0b\x00")
     link.reply(0x06, b"\x0b\x00\x00")
-    link.reply(0x08, b"\x01")
     assert controller.get_atom_version(2) is None
     assert controller.get_atom_patch_version(2) is None
     assert controller.get_basic_patch_version() is None
-    assert controller.set_atom_matrix(2) == "01"
     assert controller.get_basic_version() is None

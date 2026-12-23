@@ -145,17 +145,15 @@ class Exoskeleton:
             id (int): Joint identifier from 1 to 7.
 
         Returns:
-            str or None: The hexadecimal acknowledgment payload, or None if no
-            valid reply is received.
+            int or None: 1 on success, or None on timeout or an invalid reply.
 
         Raises:
             ExoskeletonDataException: The arm or joint identifier is out
                 of range.
         """
         self._calibration_parameters(legacy_arm_and_joint=(arm, id))
-        return protocol.decode_ack(
-            self._request(protocol.CMD_SET_ZERO, arm, id)
-        )
+        data = self._request(protocol.CMD_SET_ZERO, arm, id)
+        return 1 if data == b"\x01" else None
 
     def set_color(self, arm, red, green, blue):
         """Set the RGB color of the selected Atom.
@@ -167,17 +165,15 @@ class Exoskeleton:
             blue (int): Blue intensity from 0 to 255.
 
         Returns:
-            str or None: The hexadecimal acknowledgment payload, or None if no
-            valid reply is received.
+            int or None: 1 on success, or None on timeout or an invalid reply.
 
         Raises:
             ExoskeletonDataException: The arm identifier is out of range.
             ValueError: A color channel is out of range.
         """
         self._calibration_parameters(legacy_arm=arm)
-        return protocol.decode_ack(
-            self._request(protocol.CMD_SET_COLOR, arm, red, green, blue)
-        )
+        data = self._request(protocol.CMD_SET_COLOR, arm, red, green, blue)
+        return 1 if data == b"\x01" else None
 
     def get_basic_version(self):
         """Read the Basic firmware major/minor version.
@@ -244,12 +240,10 @@ class Exoskeleton:
             arm (int): Arm identifier, 1 for left or 2 for right.
 
         Returns:
-            str or None: The hexadecimal acknowledgment payload, or None if no
-            valid reply is received.
+            int or None: 1 on success, or None on timeout or an invalid reply.
         """
-        return protocol.decode_ack(
-            self._request(protocol.CMD_SET_ATOM_MATRIX, arm)
-        )
+        data = self._request(protocol.CMD_SET_ATOM_MATRIX, arm)
+        return 1 if data == b"\x01" else None
 
     def set_magnetic_diagnostic_enabled(self, arm, enabled):
         """Set the magnetic diagnostic switch for all seven joints on one arm.

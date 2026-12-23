@@ -70,7 +70,7 @@ print(s570.get_all_data())
 - **Parameters**
   - `arm` is the arm identifier. Use integer `1` for the left arm or `2` for the right arm.
   - `id` is the joint identifier, an integer from `1` to `7`.
-- **Return value** A hexadecimal acknowledgment string, such as `"01"`.
+- **Return value** The integer `1` on success or `None` on a read timeout or invalid reply.
 
 ### 3. Atom Display
 
@@ -80,13 +80,13 @@ print(s570.get_all_data())
 - **Parameters**
   - `arm` is the arm identifier. Use integer `1` for the left arm or `2` for the right arm.
   - `red`, `green`, and `blue` are the channel values, each an integer from `0` to `255`.
-- **Return value** A hexadecimal acknowledgment string, such as `"01"`.
+- **Return value** The integer `1` on success or `None` on a read timeout or invalid reply.
 
 #### `set_atom_matrix(arm)`
 
 - **Function** Set the matrix display on the selected Atom.
 - **Parameter** `arm` is the arm identifier. Use integer `1` for the left arm or `2` for the right arm.
-- **Return value** A hexadecimal acknowledgment string, such as `"01"`.
+- **Return value** The integer `1` on success or `None` on a read timeout or invalid reply.
 
 ### 4. Firmware Versions
 
