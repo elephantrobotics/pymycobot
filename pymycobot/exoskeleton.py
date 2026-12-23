@@ -53,6 +53,20 @@ class Exoskeleton:
         setup_logging(debug)
         self._debug_logger = logging.getLogger(__name__) if debug else None
 
+    def open(self):
+        """Reopen the serial port with its existing settings.
+
+        Raises:
+            serial.SerialException: The port is already open or cannot be opened.
+        """
+        with self._lock:
+            self.ser.open()
+
+    def close(self):
+        """Close the serial port and release it."""
+        with self._lock:
+            self.ser.close()
+
     def _calibration_parameters(self, **parameters):
         calibration_parameters(class_name=self.__class__.__name__, **parameters)
 

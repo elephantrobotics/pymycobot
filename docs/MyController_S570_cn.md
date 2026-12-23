@@ -10,7 +10,7 @@
 
 ### 1. 连接设备
 
-选择串口或 Wi-Fi 连接。两种连接方式使用相同的设备接口。
+选择串口或 Wi-Fi 连接。两种连接方式共用数据读取和配置接口。
 
 ```python
 from pymycobot import Exoskeleton, ExoskeletonSocket
@@ -26,7 +26,7 @@ print(s570.get_all_data())
 
 #### `Exoskeleton(port, timeout=1.0, debug=False)`
 
-- **功能** 通过串口连接 S570。
+- **功能** 创建连接对象并自动打开 S570 串口。
 - **参数**
   - `port` 为串口名或设备路径，例如 `COM5`。
   - `timeout` 为读取超时，单位为秒，默认 `1.0`。
@@ -35,7 +35,7 @@ print(s570.get_all_data())
 
 #### `ExoskeletonSocket(ip="192.168.4.1", port=80, timeout=1.0, debug=False)`
 
-- **功能** 通过 Wi-Fi 连接 S570。
+- **功能** 创建连接对象并自动通过 Wi-Fi 连接 S570。
 - **参数**
   - `ip` 为 S570 的 IP 地址，默认 `192.168.4.1`。
   - `port` 为 TCP 端口，默认 `80`。

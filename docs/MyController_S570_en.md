@@ -10,7 +10,7 @@
 
 ### 1. Connecting to the Device
 
-Choose either serial or Wi-Fi. Both connection types provide the same device methods.
+Choose either serial or Wi-Fi. Both connection types share the same data and configuration methods.
 
 ```python
 from pymycobot import Exoskeleton, ExoskeletonSocket
@@ -26,7 +26,7 @@ print(s570.get_all_data())
 
 #### `Exoskeleton(port, timeout=1.0, debug=False)`
 
-- **Function** Open a serial connection to the S570.
+- **Function** Create the connection and open the S570 serial port automatically.
 - **Parameters**
   - `port` is the serial port name or device path, such as `COM5`.
   - `timeout` is the read timeout in seconds. The default is `1.0`.
@@ -35,7 +35,7 @@ print(s570.get_all_data())
 
 #### `ExoskeletonSocket(ip="192.168.4.1", port=80, timeout=1.0, debug=False)`
 
-- **Function** Connect to the S570 over Wi-Fi.
+- **Function** Create the connection and connect to the S570 over Wi-Fi automatically.
 - **Parameters**
   - `ip` is the S570 IP address. The default is `192.168.4.1`.
   - `port` is the TCP port. The default is `80`.

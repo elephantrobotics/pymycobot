@@ -24,11 +24,36 @@ class ExoskeletonSocket:
         """
         self._lock = threading.Lock()
         self.dataLen = 0
-        self.client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.client.connect((ip, port))
-        self.client.settimeout(timeout)
+        self._address = (ip, port)
+        self._timeout = timeout
+        self.client = None
+        self.open()
         setup_logging(debug)
         self._debug_logger = logging.getLogger(__name__) if debug else None
+
+    def open(self):
+        """Open a new TCP socket using the original connection settings.
+
+        Raises:
+            OSError: The socket is already open or the connection fails.
+        """
+        with self._lock:
+            if self.client is not None and self.client.fileno() != -1:
+                raise OSError("S570 Wi-Fi socket is already open")
+
+            client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            try:
+                client.connect(self._address)
+                client.settimeout(self._timeout)
+            except Exception:
+                client.close()
+                raise
+            self.client = client
+
+    def close(self):
+        """Close the TCP socket and release it."""
+        with self._lock:
+            self.client.close()
 
     def _calibration_parameters(self, **parameters):
         calibration_parameters(class_name=self.__class__.__name__, **parameters)

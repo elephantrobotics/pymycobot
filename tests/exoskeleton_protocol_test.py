@@ -2,6 +2,7 @@ import logging
 import socket
 
 import pytest
+from serial import SerialException
 
 from pymycobot import Exoskeleton, ExoskeletonSocket
 from pymycobot.error import ExoskeletonDataException
@@ -58,6 +59,108 @@ def connection(request, monkeypatch):
     link.settimeout = lambda _: None
     monkeypatch.setattr("pymycobot.exoskeletonsocket.socket.socket", lambda *_: link)
     return ExoskeletonSocket(), link
+
+
+def test_serial_close_and_reopen_preserve_connection_settings(monkeypatch):
+    class FakeSerial(FakeLink):
+        def __init__(self, port, baudrate, timeout):
+            super().__init__(lambda: b"")
+            self.settings = (port, baudrate, timeout)
+            self.is_open = True
+
+        def open(self):
+            if self.is_open:
+                raise SerialException("Port is already open")
+            self.is_open = True
+
+        def close(self):
+            self.is_open = False
+
+        def write(self, data):
+            if not self.is_open:
+                raise SerialException("Port is closed")
+            super().write(data)
+
+    monkeypatch.setattr("pymycobot.exoskeleton.serial.Serial", FakeSerial)
+    controller = Exoskeleton("COM5", timeout=0.25)
+    link = controller.ser
+
+    assert link.is_open
+    assert link.settings == ("COM5", 1000000, 0.25)
+    with pytest.raises(SerialException, match="already open"):
+        controller.open()
+    assert controller.close() is None
+    assert not link.is_open
+    with pytest.raises(SerialException, match="closed"):
+        controller.get_basic_version()
+    assert controller.open() is None
+    assert controller.ser is link
+    assert link.is_open
+    assert link.settings == ("COM5", 1000000, 0.25)
+    link.reply(0x06, b"\x0b\x00")
+    assert controller.get_basic_version() == 1.1
+    assert link.sent == [bytes.fromhex("fe fe 02 06 fa")]
+
+
+def test_wifi_close_and_reopen_create_socket_with_original_settings(monkeypatch):
+    sockets = []
+
+    class FakeSocket(FakeLink):
+        def __init__(self, family, kind):
+            super().__init__(lambda: b"")
+            self.socket_type = (family, kind)
+            self.closed = False
+            self.address = None
+            self.timeout = None
+            sockets.append(self)
+
+        def connect(self, address):
+            self.address = address
+            if len(sockets) == 2:
+                raise ConnectionRefusedError("Connection refused")
+
+        def settimeout(self, timeout):
+            self.timeout = timeout
+
+        def fileno(self):
+            return -1 if self.closed else 1
+
+        def close(self):
+            self.closed = True
+
+        def sendall(self, data):
+            if self.closed:
+                raise OSError("Socket is closed")
+            self.write(data)
+
+        recv = FakeLink.read
+
+    monkeypatch.setattr("pymycobot.exoskeletonsocket.socket.socket", FakeSocket)
+    controller = ExoskeletonSocket(ip="192.0.2.10", port=8000, timeout=0.25)
+    first_socket = controller.client
+    assert first_socket is sockets[0]
+    assert first_socket.address == ("192.0.2.10", 8000)
+    assert first_socket.timeout == 0.25
+    with pytest.raises(OSError, match="already open"):
+        controller.open()
+    assert len(sockets) == 1
+
+    assert controller.close() is None
+    assert first_socket.closed
+    with pytest.raises(ConnectionRefusedError):
+        controller.open()
+    assert sockets[1].closed
+    assert controller.client is first_socket
+
+    assert controller.open() is None
+    new_socket = controller.client
+    assert new_socket is sockets[2]
+    assert new_socket.socket_type == (socket.AF_INET, socket.SOCK_STREAM)
+    assert new_socket.address == first_socket.address
+    assert new_socket.timeout == first_socket.timeout
+    new_socket.reply(0x06, b"\x0b\x00")
+    assert controller.get_basic_version() == 1.1
+    assert new_socket.sent == [bytes.fromhex("fe fe 02 06 fa")]
 
 
 def test_default_connection_does_not_log_frames(connection, caplog):
