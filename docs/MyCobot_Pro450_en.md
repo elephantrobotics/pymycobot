@@ -146,35 +146,27 @@ print(mc.get_angles())
 
 - **Function:** Get the current robot's debug logging mode.
 
-- **Return value:** `int`: Current debug logging state.
-  - `0`: No debug logs
-  - `1`: General debug log only (_debug.log)
-  - `2`: Motion-related log only (_move.log)
-  - `3`: General and motion-related logs (_debug.log + _move.log)
-  - `4`: Motor read/control frequency log only (_clock_rate_debug.log)
-  - `5`: General and motor frequency logs (_debug.log + _clock_rate_debug.log)
-  - `6`: Motion and motor frequency logs (_move.log + _clock_rate_debug.log)
-  - `7`: All logs
+- **Return value:** `int`: Current debug bitmask, 0–255; `-1` on failure. See `set_debug_state()` for the bit definitions.
 
 #### `set_debug_state(log_state)`
 
 - **Function:** Set the debug logging mode for the current robot.
 
 - **Parameters:**
-  - `log_state`: `int`, Range 0 ~ 255.
-    - `0`: Do not log any debug logs
-    - `1`: General debug log only (_debug.log)
-    - `2`: Motion-related log only (_move.log)
-    - `3`: General and motion-related logs (_debug.log + _move.log)
-    - `4`: Motor read/control frequency log only (_clock_rate_debug.log)
-    - `5`: General and motor frequency logs (_debug.log + _clock_rate_debug.log)
-    - `6`: Motion and motor frequency logs (_move.log + _clock_rate_debug.log)
-    - `7`: Log all logs
+  - `log_state`: `int`, 0–255, a bitmask; `0` disables debug logs.
+    - bit0 (`1`): General debug log (date `_debug.log`).
+    - bit1 (`2`): Motion log (date `_move.log`).
+    - bit2 (`4`): Motor read/control frequency log (date `_clock_rate_debug.log`).
+    - bit3 (`8`): Free-move debug log (date `_free_move_debug.log`).
+    - bit4 (`16`): Coordinate/angle read log (date `_angle_coord_log`).
+    - bit5–bit7: unspecified.
+  - Combine flags with bitwise OR: for example, `3` enables general and motion logs; `31` enables all five listed types; `7` enables only the first three.
+- **Log location:** `MyCobot450/data/logs`. Date-based `_info.log`, `_warn.log`, and `_error.log` are enabled by default. During aging tests, enabling the debug logs other than the frequency log is recommended.
 
 - **Return value**: `int`
   - 1 - Success
   - 0 - Failure
-  - 1 - Error
+  - -1 - Error
 
 #### `set_communication_mode(protocol_mode)`
 

@@ -147,30 +147,22 @@ print(mc.get_angles())
 
 - **功能:** 获取当前机器人的调试日志模式。
 
-- **返回值:** `int`: 当前调试日志状态。
-  - `0`: 不记录任何调试日志 
-  - `1`: 仅常规调试日志 (_debug.log)
-  - `2`: 仅运动相关日志 (_move.log)
-  - `3`: 常规 + 运动相关日志 (_debug.log + _move.log)
-  - `4`: 仅电机读/控制频率日志 (_clock_rate_debug.log)
-  - `5`: 常规 + 电机频率日志 (_debug.log + _clock_rate_debug.log)
-  - `6`: 运动 + 电机频率日志 (_move.log + _clock_rate_debug.log)
-  - `7`: 记录全部日志
+- **返回值:** `int`：当前调试日志位掩码，范围 0～255；读取失败返回 `-1`。各位含义见 `set_debug_state()`。
 
 #### `set_debug_state(log_state)`
 
 - **功能:** 设置当前机器人的调试日志模式。
   
 - **参数:** 
-  - `log_state`: `int`, 范围 0 ~ 255。
-    - `0`: 不记录任何调试日志 
-    - `1`: 仅常规调试日志 (_debug.log)
-    - `2`: 仅运动相关日志 (_move.log)
-    - `3`: 常规 + 运动相关日志 (_debug.log + _move.log)
-    - `4`: 仅电机读/控制频率日志 (_clock_rate_debug.log)
-    - `5`: 常规 + 电机频率日志 (_debug.log + _clock_rate_debug.log)
-    - `6`: 运动 + 电机频率日志 (_move.log + _clock_rate_debug.log)
-    - `7`: 记录全部日志
+  - `log_state`：`int`，范围 0～255，按位组合；`0` 关闭 debug 日志。
+    - bit0（`1`）：常规 debug 日志（日期 `_debug.log`）。
+    - bit1（`2`）：运动相关日志（日期 `_move.log`）。
+    - bit2（`4`）：电机读取／控制频率日志（日期 `_clock_rate_debug.log`）。
+    - bit3（`8`）：自由移动 debug 日志（日期 `_free_move_debug.log`）。
+    - bit4（`16`）：读取坐标／角度日志（日期 `_angle_coord_log`）。
+    - bit5～bit7：缺省，含义未定义。
+  - 可按位或组合，例如 `3` 开启常规和运动日志，`31` 开启上述五类日志；`7` 仅开启前面三类。
+- **日志位置：** `MyCobot450/data/logs`。默认还开启日期 `_info.log`、`_warn.log`、`_error.log`；除频率日志外，其他 debug 日志建议在老化时开启。
 - **返回值**：`int`
   - 1-成功
   - 0-失败

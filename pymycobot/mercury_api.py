@@ -1,10 +1,12 @@
 # coding=utf-8
 
+import logging
+import sys
 import numpy as np
 
 from pymycobot.error import restrict_serial_port
 from pymycobot.common import ProtocolCode, FingerGripper
-from pymycobot.robot_info import _interpret_status_code
+from pymycobot.robot_info import _interpret_status_code, RobotStatusPro450Info
 from pymycobot.close_loop import CloseLoop
 from pymycobot.language import get_local_language
 
@@ -93,6 +95,47 @@ class MercuryCommandGenerator(CloseLoop):
 
         return error_info
 
+    def _describe_robot_status(self, status):
+        """Print descriptions for the seven-joint, 23-field status format."""
+        chinese = self.language == "zh_CN"
+        info = RobotStatusPro450Info.error_info[self.language]
+        if status[0] == 1:
+            self._report_robot_status("机器人发生碰撞检测" if chinese else "Robot collision detected")
+        if status[1] == 1:
+            self._report_robot_status("机器人正在运动" if chinese else "Robot is moving")
+        for joint, value in enumerate(status[2:9], 1):
+            if value == 1:
+                self._report_robot_status("关节{}超限".format(joint) if chinese else "Joint {} limit exceeded".format(joint))
+        for offset, category in ((9, "motor_error"), (16, "comm_error")):
+            for joint, bits in enumerate(status[offset:offset + 7], 1):
+                if not isinstance(bits, list):
+                    continue
+                for bit in bits:
+                    description = info[category].get(bit, "未知错误位" if chinese else "Unknown error bit")
+                    label = ("电机异常" if category == "motor_error" else "通信异常") if chinese else ("motor error" if category == "motor_error" else "communication error")
+                    self._report_robot_status("J{} {} [{}]: {}".format(joint, label, bit, description))
+
+    def _report_robot_status(self, message):
+        """Log status while ensuring it appears once on the console."""
+        logger = self.log
+        console_enabled = False
+        current = logger
+        if logger.isEnabledFor(logging.INFO):
+            while current:
+                for handler in current.handlers:
+                    if (isinstance(handler, logging.StreamHandler)
+                            and not isinstance(handler, logging.FileHandler)
+                            and handler.level <= logging.INFO
+                            and handler.stream in (sys.stdout, sys.stderr, sys.__stdout__, sys.__stderr__)):
+                        console_enabled = True
+                        break
+                if not current.propagate:
+                    break
+                current = current.parent
+        logger.info(message)
+        if not console_enabled:
+            print(message)
+
     def _mesg(self, genre, *args, **kwargs):
         """
 
@@ -112,7 +155,7 @@ class MercuryCommandGenerator(CloseLoop):
         elif isinstance(return_data, int):
             return return_data
         else:
-            return None
+            return -1
         res = []
         hand_address = None
         if genre == ProtocolCode.MERCURY_GET_TOQUE_GRIPPER:
@@ -123,6 +166,15 @@ class MercuryCommandGenerator(CloseLoop):
             else:
                 return valid_data[0]
         # print(data_len, valid_data)
+        if genre == ProtocolCode.GET_TOOL_485_BAUD_RATE_TIMEOUT:
+            if data_len != 6 or len(valid_data) != 6:
+                return -1
+            return [int.from_bytes(valid_data[:4], byteorder='big'),
+                    int.from_bytes(valid_data[4:6], byteorder='big')]
+        if genre == ProtocolCode.GET_SERIAL_BAUD and self.__class__.__name__ in ("Mercury", "MercurySocket"):
+            if data_len != 4 or len(valid_data) != 4:
+                return -1
+            return int.from_bytes(valid_data, byteorder='big')
         if genre == ProtocolCode.TOOL_SERIAL_READ_DATA:
             for i in range(data_len):
                 res.append(valid_data[i])
@@ -316,7 +368,7 @@ class MercuryCommandGenerator(CloseLoop):
                     res.append(0xFF & data1 if data1 < 0 else data1)
             res.append(self._decode_int8(valid_data))
         if res == []:
-            return None
+            return -1
         if genre in [
             ProtocolCode.ROBOT_VERSION,
             ProtocolCode.GET_ROBOT_ID,
@@ -325,6 +377,9 @@ class MercuryCommandGenerator(CloseLoop):
             ProtocolCode.IS_PAUSED,  # TODO have bug: return b''
             ProtocolCode.IS_IN_POSITION,
             ProtocolCode.IS_MOVING,
+            ProtocolCode.IS_MOTOR_PAUSE,
+            ProtocolCode.TOOL_SERIAL_SET_BAUD,
+            ProtocolCode.TOOL_SERIAL_READY,
             ProtocolCode.IS_SERVO_ENABLE,
             ProtocolCode.IS_ALL_SERVO_ENABLE,
             ProtocolCode.GET_SERVO_DATA,
@@ -438,6 +493,8 @@ class MercuryCommandGenerator(CloseLoop):
                             res[i].append(error_id)
                     if res[i] == []:
                         res[i] = 0
+            if len(res) == 23:
+                self._describe_robot_status(res)
             return res
         elif genre == ProtocolCode.GET_MOTORS_RUN_ERR:
             for i in range(len(res)):
@@ -680,4 +737,42 @@ class MercuryCommandGenerator(CloseLoop):
             int: ``1`` when protection is enabled, otherwise ``0``.
         """
         return self._mesg(ProtocolCode.GET_ERROR_DETECT_MODE, has_reply=True)
+
+    def is_motor_pause(self):
+        """Read motor pause status: 1 paused (resumable), 0 not paused."""
+        return self._mesg(ProtocolCode.IS_MOTOR_PAUSE)
+
+    def get_tool_config(self):
+        """Get the tool 485 configuration as [baud rate, timeout in ms]."""
+        return self._mesg(ProtocolCode.GET_TOOL_485_BAUD_RATE_TIMEOUT, has_reply=True)
+
+    def get_serial_baud(self):
+        """Read the main serial baud rate, or -1 if no valid reply arrives."""
+        result = self._mesg(ProtocolCode.GET_SERIAL_BAUD)
+        return -1 if result is None or result in (0, 1) else result
+    def set_serial_baud(self, baud):
+        """Set, switch and verify the main serial baud rate.
+
+        Returns 1 after verification, or 0 if the device rejects the setting.
+        Raises RuntimeError if the connection or device state cannot be verified.
+        """
+        if self.__class__.__name__ != "Mercury":
+            raise NotImplementedError("Changing the main serial baud is only supported by Mercury serial connections")
+        self.calibration_parameters(class_name=self.__class__.__name__, serial_baud=baud)
+        try:
+            result = self._mesg(ProtocolCode.SET_SERIAL_BAUD, *baud.to_bytes(4, 'big'))
+            if result == 0:
+                return 0
+            if result != 1:
+                raise RuntimeError("No successful baud-setting reply")
+            self._serial_port.baudrate = baud
+            if self.get_serial_baud() != baud:
+                raise RuntimeError("Baud-rate readback did not match")
+            return 1
+        except Exception as exc:
+            raise RuntimeError(
+                "Serial baud change could not be confirmed; device and host "
+                "baud rates may differ. Close the connection and reconnect "
+                "using the old or requested baud rate ({}).".format(baud)
+            ) from exc
 

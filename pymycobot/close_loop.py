@@ -26,6 +26,8 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
         self.all_read_data = b""
         self.lock_out = threading.Lock()
         self.lock = threading.Lock()
+        self._read_cond = threading.Condition(self.lock)
+        self._read_seq = 0
 
     def _send_command(self, genre, real_command):
         self.write_command.append(genre)
@@ -106,8 +108,9 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
                     ]):
                 wait_time = 10
                 big_wait_time = True
-        if genre == ProtocolCode.SET_FRESH_MODE and self.__class__.__name__ == 'Pro450Client':
-            wait_time = 4
+        if genre == ProtocolCode.SET_FRESH_MODE:
+            wait_time = 5
+            big_wait_time = True
 
         need_break = False
         data = None
@@ -125,6 +128,8 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
         check_is_moving_t = 1
 
         while True and time.time() - t < wait_time:
+            with self.lock:
+                seen_seq = self._read_seq
             with self.lock_out:
                 for v in self.read_command:
                     read_data = v[0]
@@ -208,7 +213,13 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
                             if genre in self.write_command:
                                 self.write_command.remove(genre)
                         return -2
-            time.sleep(0.001)
+            remaining = wait_time - (time.time() - t)
+            if remaining <= 0:
+                break
+            wait_step = min(remaining, 0.05)
+            with self._read_cond:
+                if self._read_seq == seen_seq:
+                    self._read_cond.wait(timeout=wait_step)
         else:
             # print("ERROR: ---超时---")
             pass
@@ -283,21 +294,28 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
                                         "_read : {}".format(command_log))
                                 res = self._process_received(match)
                                 if res != []:
-                                    with self.lock:
+                                    with self._read_cond:
                                         self.read_command.append(
                                             [res, time.time()])
+                                        self._read_seq += 1
+                                        self._read_cond.notify_all()
                         elif isinstance(data, bytes):
                             command_log = " ".join("{:02X}".format(b) for b in data)
                             self.log.debug("_read : {}".format(command_log))
                             res = self._process_received(data)
                             if res != []:
-                                with self.lock:
+                                with self._read_cond:
                                     self.read_command.append(
                                         [res, time.time()])
+                                    self._read_seq += 1
+                                    self._read_cond.notify_all()
                 else:
                     while True and time.time() - t < wait_time:
-                        if self._serial_port.isOpen() and self._serial_port.inWaiting() > 0:
-                            data = self._serial_port.read()
+                        if not self._serial_port.isOpen():
+                            time.sleep(0.01)
+                            break
+                        data = self._serial_port.read(1)
+                        if data:
                             if self.save_serial_log:
                                 all_data += data
                             # self.log.info(all_read_data)
@@ -335,8 +353,6 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
                                     else:
                                         datas = b"\xfe"
                                         pre = k
-                        else:
-                            time.sleep(0.001)
                     else:
                         datas = b''
                     if self.save_serial_log:
@@ -392,15 +408,16 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
                             continue
                         # if datas[3] == 0x5b:
                         #     print("等待加入到读取队列")
-                        with self.lock:
+                        with self._read_cond:
                             self.read_command.append([res, time.time()])
+                            self._read_seq += 1
+                            self._read_cond.notify_all()
                             # if datas[3] == 0x5b:
                             # print("加入到读取队列成功")
 
             except Exception as e:
                 # self.log.error("read error: {}".format(traceback.format_exc()))
-                pass
-            time.sleep(0.001)
+                time.sleep(0.01)
 
     def _process_received(self, data):
         if not data:
@@ -732,16 +749,21 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
         Args:
             baud (int): baud rate
         """
+        if self.__class__.__name__ in ["Mercury", "MercurySocket"]:
+            self._mesg(ProtocolCode.TOOL_SERIAL_SET_BAUD, *baud.to_bytes(4, 'big'))
+            return self.tool_serial_ready()
         return self._mesg(ProtocolCode.TOOL_SERIAL_SET_BAUD, baud)
 
-    def tool_serial_set_timeout(self, max_time):
-        """Set 485 timeout in milliseconds, default 30ms
+    def tool_serial_set_timeout(self, max_time=10000):
+        """Set 485 timeout in milliseconds.
 
         Args:
-            max_time (int): timeout
+            max_time (int): timeout; Mercury supports 1000 to 10000 ms, default 10000.
         """
         self.calibration_parameters(
             class_name=self.__class__.__name__, max_time=max_time)
+        if self.__class__.__name__ in ["Mercury", "MercurySocket"]:
+            return self._mesg(ProtocolCode.TOOL_SERIAL_SET_TIME_OUT, *max_time.to_bytes(2, 'big'))
         return self._mesg(ProtocolCode.TOOL_SERIAL_SET_TIME_OUT, max_time)
 
     def get_robot_status(self):
@@ -1025,7 +1047,7 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
         """Set VR mode
 
         Args:
-            mode (int): 0 - open, 1 - close
+            mode (int): For Mercury, 1 - enabled, 0 - disabled.
         """
         self.calibration_parameters(class_name=self.__class__.__name__, vr_mode=mode)
         return self._mesg(ProtocolCode.SET_VR_MODE, mode)
@@ -1040,7 +1062,7 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
 
         Args:
             joint_id (int): joint ID, 1 ~ 7.
-            direction (int): 0 - forward, 1 - backward
+            direction (int): For Mercury, 1 - same as motor direction, 0 - opposite.
         """
         self.calibration_parameters(class_name=self.__class__.__name__, joint_id=joint_id, direction=direction)
         return self._mesg(ProtocolCode.SET_MODEL_DIRECTION, joint_id, direction)
@@ -1788,7 +1810,7 @@ class CloseLoop(DataProcessor, ForceGripper, ThreeHand):
         """Set the kinetic parameter identification mode
 
         Args:
-            mode (int): 0 - open. 1 - close
+            mode (int): For Mercury A1, 1 - enabled, 0 - disabled.
         """
         self.calibration_parameters(class_name=self.__class__.__name__, mode=mode)
         return self._mesg(ProtocolCode.SET_IDENTIFY_MODE, mode)

@@ -4,6 +4,27 @@
 
 ## 未发布
 
+### 2026-12-22
+
+#### 新增
+
+- Mercury 中英文文档补充 VR 模式和关节模型方向接口。
+
+#### 变更
+
+- 调整 Mercury 中英文 VR 模式及模型方向接口的位置，更新部分中文接口返回值说明。
+- 对照 X1/B1 协议及代码补充中英文公开接口，拆分合并接口说明并标注待确认项；排除协议标注的内部接口。
+- 将新增及待确认的 Mercury 接口归入对应章节，按代码和协议补充中英文参数、返回值及固件适用性说明。
+- 对照 A1、B1 和 X1 协议移除无对应接口及灰色删除项，补充 A1 专有接口范围并更正辨识模式说明。
+- 按要求保留 `is_motor_pause()` 的中英文接口说明。
+- 修正 Mercury VR 模式和模型方向的代码注释，接口文档直接说明数值含义；命令参数仍按原值发送。
+- Mercury 中文文档将关节速度、电流和状态接口拆分说明。
+
+#### 验证
+
+- 对照 A1 和左右臂协议检查接口名称、灰色删除项及内部标记；核查中英文独立接口标题、参数、返回值和差异格式。
+- 对照 `close_loop.py` 核查新增接口的签名和参数，执行 `git diff --check`。
+
 ### 2026-12-11
 
 #### 新增
@@ -18,6 +39,68 @@
 
 - 补充 Windows 中文名称、区域差异及环境变量优先级回归测试；`tests/test_utils.py` 与 `tests/common_read_regression_test.py` 共 56 项通过。
 - 在中文 Windows / Python 3.12 环境确认原生 `LC_CTYPE` 名称解析为 `zh_CN`；`git diff --check` 通过。
+
+
+### 2026-12-11
+
+#### 优化
+
+- 完善 Mercury 中英文 F100 力控夹爪及 H100 三指夹爪接口返回值说明，参考 320 文档补充具体含义和无反馈结果。
+- 优化 `close_loop.py` 串口收发等待机制：`_mesg` 使用 `threading.Condition` 事件唤醒替代 `time.sleep(0.001)` 轮询，`read_thread` 串口分支改为阻塞 `read(1)` 替代 `inWaiting()` + `time.sleep(0.001)` 轮询，降低 Python 侧通信延迟与抖动。
+- 将包版本更新为 `4.0.9b2+abx1`。
+
+#### 修复
+
+- `get_local_language()` 将 Windows 的 `Chinese (Simplified)_China` 语言名称识别为 `zh_CN`，保留中文系统的中文提示（同步 PR #276）。
+
+#### 验证
+
+- 对照 320 中英文夹爪文档检查 Mercury 各接口返回值，`git diff --check` 通过。
+- 在 Mercury A1（`/dev/ttyAMA1`）完成 115200 全链路、仅主串口 1M（末端与夹爪 115200）、三端 1M 全链路三档波特率 × `debug=True/False` 共 18 组 1000 次连续读数测试（`get_system_version`、`get_angles`、`get_pro_gripper_angle`），全部 0% 丢包、0% 错误；三端 1M 关闭 `debug` 下读版本平均 3.752 ms、关节角 4.989 ms、夹爪 8.885 ms（约 113 Hz）。
+
+### 2026-12-10
+
+#### 新增
+
+- Mercury 新增主通信串口波特率设置和读取接口，白名单由统一参数校验处理；设置成功后切换本地串口并读取确认，Socket 设置不支持。切换期间不得并发调用同一实例。
+- Mercury 中英文 API 文档末尾新增 F100 力控夹爪及 H100 三指夹爪独立章节，按接口列出功能、参数和返回值，并补充常用夹爪寄存器表。
+- Mercury 新增 `get_tool_config()`，读取末端 485 波特率和超时时间。
+- Mercury 新增 `is_motor_pause()`，读取电机暂停状态。
+
+#### 修复
+
+- 将 `MercurySocket` 的 J12 角度上限从 245° 修正为 220°，与串口接口一致。
+- 修复 H100 捏合接口在 `idle_flag=None` 时未传递指定夹爪 ID 的问题；读取全部关节角度时正确传递夹爪 ID。
+- Mercury 和 MercurySocket 的 `tool_serial_set_timeout()` 默认 10000 ms，校验 1000～10000 ms 并按高字节在前发送两字节超时值。
+- Mercury 和 MercurySocket 的 `tool_serial_set_baud()` 按高字节在前编码四字节波特率，修复大于 255 的波特率无法发送的问题。
+
+#### 变更
+
+- Mercury 通信接口无有效反馈时返回 `-1`，同步更新中英文文档；发送异常及主串口波特率设置确认失败仍按原方式抛出异常。
+- `close_loop.py` 的 `SET_FRESH_MODE` 等待回复最长 5 秒，适用于共用该处理逻辑的机型及其子类；移除不适用的 Pro450 判断。
+- 将 Mercury 状态说明和日志私有方法移至内部方法区域，不改变接口行为。
+- Pro450 调试日志接口说明按协议补充 bit3、bit4、组合值和日志目录，修正 `7` 为全部日志的描述。
+- Mercury 的 `get_robot_status()` 对 23 项状态格式输出并记录碰撞、运动、关节限位及中英文电机／通信错误说明，保持原列表返回格式；日志文件由既有日志配置决定。
+- Mercury 中英文文档补充 X1 J11 下巴、J12 头颈和 J13 腰部的右臂单关节控制及 SDK 角度范围。
+- Mercury 中英文 API 文档补充 B1、X1 双臂固定串口及实例化示例。
+- Mercury 和 MercurySocket 设置末端波特率后自动发送 `tool_serial_ready()`（`0xB2`）并返回其结果，包括设置返回失败或超时的情况。
+- 将包版本更新为 `4.0.9b1+abx1`。
+
+#### 验证
+
+- Mercury 相关测试共 117 项通过，覆盖无反馈、无效回复、波特率设置及刷新模式超时。
+- `tests/mercury_fresh_mode_test.py` 验证串口、Socket 及子类的回复、5 秒超时和不重发行为。
+- `tests/mercury_serial_baud_test.py` 覆盖协议帧、参数校验、自动切换、读取确认和失败处理；用户实机日志显示 X1 左臂从 1000000 切换到 115200 并回读成功。
+- `tests/mercury_robot_status_test.py` 验证状态私有方法调整后的返回、输出和日志行为。
+- 对照协议第一张截图核对 Pro450 debug 日志位定义、组合示例和默认日志说明；`git diff --check` 通过。
+- `tests/mercury_robot_status_test.py` 覆盖状态说明、未知错误位、原始返回列表以及日志文件和控制台输出。
+- `tests/mercury_joint_limits_test.py` 覆盖 J12 上限及 J11～J13 的单关节校验。
+- `tests/mercury_hand_pinch_test.py` 覆盖捏合接口及读取全部关节角度的夹爪 ID 传递。
+- 对照 `end_control.py` 核对中英文夹爪文档的方法名和签名，并标注当前 H100 的 ID 传递限制。
+- `tests/mercury_tool_config_test.py` 验证查询帧及配置响应解析。
+- `tests/mercury_motor_pause_test.py` 验证命令帧和单字节状态解析。
+- `tests/mercury_timeout_test.py` 覆盖超时边界、无效参数、协议帧和 CRC。
+- `tests/mercury_baud_test.py` 覆盖串口和 Socket 的波特率、初始化命令顺序及 CRC。
 
 ### 2026-12-02
 
