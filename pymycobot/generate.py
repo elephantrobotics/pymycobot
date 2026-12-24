@@ -570,7 +570,7 @@ class CommandGenerator(DataProcessor):
             pin_no: pin port number.
             pin_signal: 0 / 1
         """
-        self.calibration_parameters(class_name=self.__class__.__name__, pin_no_basic=pin_no, pin_signal=pin_signal)
+        self.calibration_parameters(class_name=self.__class__.__name__, pin_no_basic_output=pin_no, pin_signal=pin_signal)
         return self._mesg(ProtocolCode.SET_BASIC_OUTPUT, pin_no, pin_signal)
 
     def get_basic_input(self, pin_no):
@@ -579,7 +579,7 @@ class CommandGenerator(DataProcessor):
         Args:
             pin_no: (int) pin port number.
         """
-        self.calibration_parameters(class_name=self.__class__.__name__, pin_no_basic=pin_no)
+        self.calibration_parameters(class_name=self.__class__.__name__, pin_no_basic_input=pin_no)
         return self._mesg(ProtocolCode.GET_BASIC_INPUT, pin_no, has_reply=True)
 
     def set_ssid_pwd(self, account, password):

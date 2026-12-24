@@ -332,11 +332,6 @@ def public_check(parameter_list, kwargs, robot_limit, class_name, exception_clas
         elif parameter == "pin_no_basic":
             if class_name in ["Mercury"]:
                 check_0_or_1(parameter, value, [1, 2, 3, 4, 5, 6], value_type, exception_class, int)
-            elif class_name in ["MyCobot320", "MyCobot320Socket"]:
-                check_0_or_1(parameter, value, [1, 2, 3, 4, 5, 6], value_type, exception_class, int)
-            elif class_name in ["MyCobot280", "MyCobot280Socket", "MechArm270", "MechArmSocket", "MyPalletizer260", "MyPalletizerSocket"]:
-                check_0_or_1(parameter, value, [2, 5, 35, 36], value_type, exception_class, int)
-
 
 def calibration_parameters(**kwargs):
     # with open(os.path.dirname(os.path.abspath(__file__))+"/robot_limit.json") as f:
@@ -758,7 +753,7 @@ def calibration_parameters(**kwargs):
                         "speed value not right, should be 0 ~ 100, the received speed is %s"
                         % value
                     )
-            elif parameter == 'flag':
+            elif parameter in ['flag', 'pin_io_mode']:
                 check_0_or_1(parameter, value, [0, 1], value_type, MyCobot280DataException, int)
             elif parameter == 'flag_gripper':
                 check_0_or_1(parameter, value, [0, 1, 254], value_type, MyCobot280DataException, int)
@@ -932,6 +927,29 @@ def calibration_parameters(**kwargs):
                     raise MyCobot280DataException(
                         "The value supported by parameter {} is in [1, 2, 3, 4, 5, 6, 254], but the received value is {}".format(
                             parameter, value))
+            elif parameter in ["pin_no_basic_input", "pin_no_basic_io_mode"]:
+                check_value_type(parameter, value_type, MyCobot280DataException, int)
+                if value not in [2, 5, 21, 22, 26, 35, 36]:
+                    raise MyCobot280DataException(
+                        "The value supported by parameter {} is in [2, 5, 21, 22, 26, 35, 36], but the received value is {}".format(
+                            parameter, value))
+            elif parameter == "pin_no_basic_output":
+                check_value_type(parameter, value_type, MyCobot280DataException, int)
+                if value not in [2, 5, 21, 22, 26]:
+                    raise MyCobot280DataException(
+                        "The value supported by parameter {} is in [2, 5, 21, 22, 26], but the received value is {}".format(
+                            parameter, value))
+            elif parameter == "set_pin_no_basic_io_mode":
+                check_value_type(parameter, value_type, MyCobot280DataException, int)
+                pin_io_mode = kwargs.get('pin_io_mode', None)
+                if pin_io_mode == 1:
+                    pin_no = [2, 5, 21, 22, 26]
+                else:
+                    pin_no = [2, 5, 21, 22, 26, 35, 36]
+                if value not in pin_no:
+                    raise MyCobot280DataException(
+                        "The value supported by parameter {} is in {}, but the received value is {}".format(
+                            parameter, pin_no, value))
             else:
                 public_check(parameter_list, kwargs, robot_limit, class_name, MyCobot280DataException)
     elif class_name in ["MyCobot320", "MyCobot320Socket"]:
@@ -1188,6 +1206,12 @@ def calibration_parameters(**kwargs):
                 if value < increment_min or value > increment_max:
                     raise MyCobot320DataException(
                         "Coordinate increment value not right, should be {0} ~ {1}, but received {2}".format(increment_min, increment_max,value))
+            elif parameter in ["pin_no_basic_input", "pin_no_basic_output"]:
+                check_value_type(parameter, value_type, MyCobot320DataException, int)
+                if value not in [1, 2, 3, 4, 5, 6]:
+                    raise MyCobot320DataException(
+                        "The value supported by parameter {} is in [1, 2, 3, 4, 5, 6], but the received value is {}".format(
+                            parameter, value))
             else:
                 public_check(parameter_list, kwargs, robot_limit, class_name, MyCobot320DataException)
     elif class_name in ["MechArm"]:
@@ -1335,6 +1359,18 @@ def calibration_parameters(**kwargs):
             elif parameter == 'is_torque':
                 if value is not None:
                     check_0_or_1(parameter, value, [0, 1], value_type, MechArmDataException, int)
+            elif parameter == "pin_no_basic_input":
+                check_value_type(parameter, value_type, MechArmDataException, int)
+                if value not in [2, 5, 21, 22, 26, 35, 36]:
+                    raise MechArmDataException(
+                        "The value supported by parameter {} is in [2, 5, 21, 22, 26, 35, 36], but the received value is {}".format(
+                            parameter, value))
+            elif parameter == "pin_no_basic_output":
+                check_value_type(parameter, value_type, MechArmDataException, int)
+                if value not in [2, 5, 21, 22, 26]:
+                    raise MechArmDataException(
+                        "The value supported by parameter {} is in [2, 5, 21, 22, 26], but the received value is {}".format(
+                            parameter, value))
             else:
                 public_check(parameter_list, kwargs, robot_limit, class_name, MechArmDataException)
     elif class_name in ["MyArm", "MyArmSocket"]:
@@ -1629,6 +1665,12 @@ def calibration_parameters(**kwargs):
                                                                                          value))
             elif parameter == 'end_direction':
                 check_0_or_1(parameter, value, [1, 2, 3], value_type, MyPalletizer260DataException, int)
+            elif parameter in ["pin_no_basic_input", "pin_no_basic_output"]:
+                check_value_type(parameter, value_type, MyPalletizer260DataException, int)
+                if value not in [2, 5, 35, 36]:
+                    raise MyPalletizer260DataException(
+                        "The value supported by parameter {} is in [2, 5, 35, 36], but the received value is {}".format(
+                            parameter, value))
             else:
                 public_check(parameter_list, kwargs, robot_limit, class_name, MyPalletizer260DataException)
     elif class_name in ["MyArmM", "MyArmC", "MyArmMControl"]:

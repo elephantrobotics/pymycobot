@@ -105,6 +105,11 @@ In TCP mode, firmware timeout or partial-frame responses are also logged by the 
 - **function：** Get basic firmware version for M5 version
 - **Return value：** `float` firmware version
 
+#### `get_basic_modify_version()`
+
+- **function：** Get basic firmware modify version
+- **Return value：** `int` modify version. Returns `-1` if the read fails
+
 #### `get_error_information()`
 
 - **function：** Obtaining robot error information
@@ -861,19 +866,45 @@ In TCP mode, firmware timeout or partial-frame responses are also logged by the 
 
 ### 11. Set bottom IO input/output status
 
+For serial `MyCobot280` and `MyCobot280Socket`, A0-A3 succeed with `[pin_no, value]` and return `-1` on no reply or reply mismatch. The UNO Q Bridge path with `unoq_bridge=True` is not synced yet and still uses the old return values.
+
 #### `set_basic_output(pin_no, pin_signal)`
 
-- **function**：Set Base IO Output
+- **function**：Set Base IO Output. The pin must already be in output mode.
 - **Parameters**：
-  - `pin_no` (`int`) Pin port number
+  - `pin_no` (`int`): `2, 5, 21, 22, 26`. Pins `35` and `36` cannot be outputs.
   - `pin_signal` (`int`): 0 - low. 1 - high
+- **Return value:**
+  - Success: `[pin_no, pin_signal]`
+  - Failure: `-1`
 
 #### `get_basic_input(pin_no)`
 
-- **function:** Read base IO input
+- **function:** Read base IO input. The pin must already be in input mode.
 - **Parameters:**
-  - `pin_no` (`int`) pin number
-- **Return value:** 0 - low. 1 - high
+  - `pin_no` (`int`): `2, 5, 21, 22, 26, 35, 36`
+- **Return value:**
+  - Success: `[pin_no, pin_signal]`, where `pin_signal` is `0` for low and `1` for high
+  - Failure: `-1`
+
+#### `set_basic_io_mode(pin_no, pin_mode)`
+
+- **function:** Set base IO pin mode.
+- **Parameters:**
+  - `pin_no` (`int`): `2, 5, 21, 22, 26, 35, 36` when `pin_mode=0`; `2, 5, 21, 22, 26` when `pin_mode=1`
+  - `pin_mode` (`int`): `0` input, `1` output. Pins `35` and `36` can only be inputs.
+- **Return value:**
+  - Success: `[pin_no, pin_mode]`
+  - Failure: `-1`
+
+#### `get_basic_io_mode(pin_no)`
+
+- **function:** Read base IO pin mode.
+- **Parameters:**
+  - `pin_no` (`int`): `2, 5, 21, 22, 26, 35, 36`
+- **Return value:**
+  - Success: `[pin_no, pin_mode]`, where `pin_mode` is `0` for input and `1` for output
+  - Failure: `-1`
 
 ### 12. WLAN Setting
 

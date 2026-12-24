@@ -324,6 +324,8 @@ class ProtocolCode(object):
     MERCURY_SET_POS_OVER_SHOOT = 0xA4
     MERCURY_GET_POS_OVER_SHOOT = 0xA5
     SET_BASE_PWM = 0xA5
+    SET_BASIC_IO_MODE = 0xA2
+    GET_BASIC_IO_MODE = 0xA3
 
     # Linux GPIO, mode: GPIO.BCM
     SET_GPIO_MODE = 0xAA
@@ -350,6 +352,7 @@ class ProtocolCode(object):
     GET_BASIC_VERSION = 0xC1
     SET_COMMUNICATE_MODE = 0xC2
     GET_COMMUNICATE_MODE = 0xC3
+    GET_BASIC_MODIFY_VERSION = 0xC5
 
     # Coordinate transformation
     SET_TOOL_REFERENCE = 0x81
@@ -1211,15 +1214,7 @@ def write(self, command, method=None):
 
     else:
         # self._serial_port.reset_input_buffer()
-        command_log = ""
-        for i in command:
-            if isinstance(i, str):
-                command_log += i[2:] + " "
-            else:
-                data = hex(i)[2:]
-                if len(data) == 1: data = "0" + data
-                command_log += data + " "
-        self.log.debug("_write: {}".format(command_log))
+        self.log.debug("_write: {}".format(_format_debug_bytes(command)))
         try:
             # 检查串口是否打开
             if not self._serial_port.isOpen():

@@ -159,8 +159,13 @@ class MyCobot280Socket(CommandGenerator):
                 return -1
         if genre == ProtocolCode.SET_SSID_PWD:
             return 1
-        if genre in [ProtocolCode.SET_BASIC_OUTPUT]:
-            return 1
+        if genre in (
+            ProtocolCode.SET_BASIC_OUTPUT,
+            ProtocolCode.GET_BASIC_INPUT,
+            ProtocolCode.SET_BASIC_IO_MODE,
+            ProtocolCode.GET_BASIC_IO_MODE,
+        ):
+            return self._parse_basic_io_reply(real_command, data, genre)
         res = self._process_received(data, genre)
         if res is None:
             return -1
@@ -257,6 +262,28 @@ class MyCobot280Socket(CommandGenerator):
             return r
         else:
             return res
+
+    def _parse_basic_io_reply(self, real_command: list, data: bytes, genre: int):
+        """Parse socket A0-A3 replies into [pin_no, value]."""
+        if not data or len(data) < 7:
+            return -1
+        if (
+            data[0] != ProtocolCode.HEADER
+            or data[1] != ProtocolCode.HEADER
+            or data[3] != genre
+            or data[-1] != ProtocolCode.FOOTER
+        ):
+            return -1
+
+        request_pin = real_command[4]
+        reply_pin = data[4]
+        reply_value = data[5]
+        if reply_pin != request_pin:
+            return -1
+        if genre in (ProtocolCode.SET_BASIC_OUTPUT, ProtocolCode.SET_BASIC_IO_MODE):
+            if reply_value != real_command[5]:
+                return -1
+        return [reply_pin, reply_value]
 
     # System Status
     def get_error_information(self):
@@ -919,16 +946,6 @@ class MyCobot280Socket(CommandGenerator):
         """
         return self._mesg(ProtocolCode.GET_REBOOT_COUNT, has_reply=True)
 
-    def set_basic_output(self, pin_no, pin_signal):
-        """Set basic output for M5 version.
-
-        Args:
-            pin_no: pin port number.
-            pin_signal: 0 / 1
-        """
-        self.calibration_parameters(class_name=self.__class__.__name__, pin_no_basic=pin_no, pin_signal=pin_signal)
-        return self._mesg(ProtocolCode.SET_BASIC_OUTPUT, pin_no, pin_signal)
-
     def get_angles_plan(self):
         """ Get the angle plan of all joints.
 
@@ -988,6 +1005,29 @@ class MyCobot280Socket(CommandGenerator):
         """
         self.calibration_parameters(class_name=self.__class__.__name__, servo_id=servo_id)
         return self._mesg(ProtocolCode.RESUME_SERVO_PARAMS, servo_id)
+
+    def get_basic_modify_version(self):
+        """Get basic firmware version"""
+        return self._mesg(ProtocolCode.GET_BASIC_MODIFY_VERSION, has_reply=True)
+
+    def set_basic_io_mode(self, pin_no, pin_mode):
+        """Set basic io mode for M5 version.
+
+        Args:
+            pin_no: pin port number.
+            pin_mode: 0 / 1
+        """
+        self.calibration_parameters(class_name=self.__class__.__name__, set_pin_no_basic_io_mode=pin_no, pin_io_mode=pin_mode)
+        return self._mesg(ProtocolCode.SET_BASIC_IO_MODE, pin_no, pin_mode)
+
+    def get_basic_io_mode(self, pin_no):
+        """Get basic io mode for M5 version.
+
+        Args:
+            pin_no: (int) pin port number.
+        """
+        self.calibration_parameters(class_name=self.__class__.__name__, pin_no_basic_io_mode=pin_no)
+        return self._mesg(ProtocolCode.GET_BASIC_IO_MODE, pin_no, has_reply=True)
 
     # Other
     def wait(self, t):
