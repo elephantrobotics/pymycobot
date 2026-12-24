@@ -4,6 +4,26 @@
 
 ## 未发布
 
+### 2026-12-24
+
+#### 新增
+
+- MyCobot 280 串口和 Socket 新增 `get_basic_modify_version()`、`set_basic_io_mode()`、`get_basic_io_mode()`。
+- MechArm 270 串口和 Socket 同步新增上述接口。
+- 新增 `parse_basic_io_reply()`，统一解析 A0～A3 回包。
+
+#### 变更
+
+- 280 串口、280 Socket、270 串口和 270 Socket 的 A0～A3 成功时返回 `[pin_no, value]`，无回复或回包校验失败时返回 `-1`。
+- 280 与 270 底部 IO 按输入、输出和模式分别校验脚号；`35`、`36` 只能作为输入。
+- 串口 `_write` 调试日志改为与 `_read` 一致的大写十六进制。
+- 包版本更新为 `4.0.9b1+280`。
+- 更新 MyCobot 280 与 MechArm 270 中英文 API 文档。UNO Q Bridge 路径仍使用旧的 A0～A3 返回值。
+
+#### 验证
+
+- `tests/mycobot280_basic_io_mode_test.py`、`tests/mycobot280socket_basic_io_test.py`、`tests/mecharm270_basic_io_test.py`、`tests/mecharmsocket_basic_io_test.py` 与 `tests/common_read_regression_test.py` 共 40 项通过。
+
 ### 2026-12-22
 
 #### 新增
