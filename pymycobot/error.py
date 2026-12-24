@@ -1258,6 +1258,8 @@ def calibration_parameters(**kwargs):
             elif parameter == 'flag':
                 if value is not None:
                     check_0_or_1(parameter, value, [0, 1, 254], value_type, MechArmDataException, int)
+            elif parameter == 'pin_io_mode':
+                check_0_or_1(parameter, value, [0, 1], value_type, MechArmDataException, int)
             elif parameter == 'gripper_type':
                 if value is not None:
                     check_0_or_1(parameter, value, [1, 3, 4, 5], value_type, MechArmDataException, int)
@@ -1359,7 +1361,7 @@ def calibration_parameters(**kwargs):
             elif parameter == 'is_torque':
                 if value is not None:
                     check_0_or_1(parameter, value, [0, 1], value_type, MechArmDataException, int)
-            elif parameter == "pin_no_basic_input":
+            elif parameter in ["pin_no_basic_input", "pin_no_basic_io_mode"]:
                 check_value_type(parameter, value_type, MechArmDataException, int)
                 if value not in [2, 5, 21, 22, 26, 35, 36]:
                     raise MechArmDataException(
@@ -1371,6 +1373,17 @@ def calibration_parameters(**kwargs):
                     raise MechArmDataException(
                         "The value supported by parameter {} is in [2, 5, 21, 22, 26], but the received value is {}".format(
                             parameter, value))
+            elif parameter == "set_pin_no_basic_io_mode":
+                check_value_type(parameter, value_type, MechArmDataException, int)
+                pin_io_mode = kwargs.get('pin_io_mode', None)
+                if pin_io_mode == 1:
+                    pin_no = [2, 5, 21, 22, 26]
+                else:
+                    pin_no = [2, 5, 21, 22, 26, 35, 36]
+                if value not in pin_no:
+                    raise MechArmDataException(
+                        "The value supported by parameter {} is in {}, but the received value is {}".format(
+                            parameter, pin_no, value))
             else:
                 public_check(parameter_list, kwargs, robot_limit, class_name, MechArmDataException)
     elif class_name in ["MyArm", "MyArmSocket"]:

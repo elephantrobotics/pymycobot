@@ -11,7 +11,7 @@ import threading
 
 from pymycobot.log import setup_logging
 from pymycobot.generate import CommandGenerator
-from pymycobot.common import ProtocolCode, write, read
+from pymycobot.common import ProtocolCode, write, read, parse_basic_io_reply
 from pymycobot.error import calibration_parameters
 
 
@@ -148,11 +148,16 @@ class MechArmSocket(CommandGenerator):
                 return -1
         if genre == ProtocolCode.SET_SSID_PWD:
             return 1
+        if genre in (
+            ProtocolCode.SET_BASIC_OUTPUT,
+            ProtocolCode.GET_BASIC_INPUT,
+            ProtocolCode.SET_BASIC_IO_MODE,
+            ProtocolCode.GET_BASIC_IO_MODE,
+        ):
+            return parse_basic_io_reply(real_command, data, genre)
         res = self._process_received(data, genre)
         if res is None:
             return -1
-        if genre in [ProtocolCode.SET_BASIC_OUTPUT]:
-            return 1
         elif res is not None and isinstance(res, list) and len(res) == 1 and genre not in [
             ProtocolCode.GET_BASIC_VERSION,
             ProtocolCode.GET_JOINT_MIN_ANGLE,
@@ -810,6 +815,29 @@ class MechArmSocket(CommandGenerator):
     def clear_queue(self):
         """Clear Queue Data"""
         return self._mesg(ProtocolCode.CLEAR_COMMAND_QUEUE, has_reply=True)
+
+    def get_basic_modify_version(self):
+        """Get basic firmware version"""
+        return self._mesg(ProtocolCode.GET_BASIC_MODIFY_VERSION, has_reply=True)
+
+    def set_basic_io_mode(self, pin_no, pin_mode):
+        """Set basic io mode for M5 version.
+
+        Args:
+            pin_no: pin port number.
+            pin_mode: 0 / 1
+        """
+        self.calibration_parameters(class_name=self.__class__.__name__, set_pin_no_basic_io_mode=pin_no, pin_io_mode=pin_mode)
+        return self._mesg(ProtocolCode.SET_BASIC_IO_MODE, pin_no, pin_mode)
+
+    def get_basic_io_mode(self, pin_no):
+        """Get basic io mode for M5 version.
+
+        Args:
+            pin_no: (int) pin port number.
+        """
+        self.calibration_parameters(class_name=self.__class__.__name__, pin_no_basic_io_mode=pin_no)
+        return self._mesg(ProtocolCode.GET_BASIC_IO_MODE, pin_no, has_reply=True)
 
     # Other
     def wait(self, t):

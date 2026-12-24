@@ -7,7 +7,7 @@ import socket
 import threading
 
 from pymycobot.generate import CommandGenerator
-from pymycobot.common import ProtocolCode, write, read
+from pymycobot.common import ProtocolCode, write, read, parse_basic_io_reply
 from pymycobot.error import calibration_parameters
 
 
@@ -165,7 +165,7 @@ class MyCobot280Socket(CommandGenerator):
             ProtocolCode.SET_BASIC_IO_MODE,
             ProtocolCode.GET_BASIC_IO_MODE,
         ):
-            return self._parse_basic_io_reply(real_command, data, genre)
+            return parse_basic_io_reply(real_command, data, genre)
         res = self._process_received(data, genre)
         if res is None:
             return -1
@@ -262,28 +262,6 @@ class MyCobot280Socket(CommandGenerator):
             return r
         else:
             return res
-
-    def _parse_basic_io_reply(self, real_command: list, data: bytes, genre: int):
-        """Parse socket A0-A3 replies into [pin_no, value]."""
-        if not data or len(data) < 7:
-            return -1
-        if (
-            data[0] != ProtocolCode.HEADER
-            or data[1] != ProtocolCode.HEADER
-            or data[3] != genre
-            or data[-1] != ProtocolCode.FOOTER
-        ):
-            return -1
-
-        request_pin = real_command[4]
-        reply_pin = data[4]
-        reply_value = data[5]
-        if reply_pin != request_pin:
-            return -1
-        if genre in (ProtocolCode.SET_BASIC_OUTPUT, ProtocolCode.SET_BASIC_IO_MODE):
-            if reply_value != real_command[5]:
-                return -1
-        return [reply_pin, reply_value]
 
     # System Status
     def get_error_information(self):

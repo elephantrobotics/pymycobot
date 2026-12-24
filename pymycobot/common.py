@@ -1174,6 +1174,29 @@ def _format_debug_bytes(data):
     return command_log
 
 
+def parse_basic_io_reply(real_command, data, genre):
+    """Parse A0-A3 replies into [pin_no, value]."""
+    if not data or len(data) < 7:
+        return -1
+    if (
+        data[0] != ProtocolCode.HEADER
+        or data[1] != ProtocolCode.HEADER
+        or data[3] != genre
+        or data[-1] != ProtocolCode.FOOTER
+    ):
+        return -1
+
+    request_pin = real_command[4]
+    reply_pin = data[4]
+    reply_value = data[5]
+    if reply_pin != request_pin:
+        return -1
+    if genre in (ProtocolCode.SET_BASIC_OUTPUT, ProtocolCode.SET_BASIC_IO_MODE):
+        if reply_value != real_command[5]:
+            return -1
+    return [reply_pin, reply_value]
+
+
 def write(self, command, method=None):
     if len(command) > 3 and command[3] == 176 and len(command) > 5:
         command = "'" + command[4] + "'" + "(" + command[5] + ")"
