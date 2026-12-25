@@ -281,6 +281,26 @@ In TCP mode, firmware timeout or partial-frame responses are also logged by the 
 - **Return value:** 
   - `1`: complete
 
+#### `get_radians()`
+
+- **Function:** Read the current angles of all six joints in radians.
+- **Return value:** A list of radians (`List[float]`) in joint order from 1 to 6, rounded to three decimal places.
+
+#### `send_radians(radians, speed, _async=False)`
+
+- **Function:** Move all six joints to target angles specified in radians.
+- **Parameters:**
+  - `radians` (`List[float]`): Six target angles in radians, ordered from joint 1 to joint 6.
+  - `speed` (`int`): Movement speed from 1 to 100.
+  - `_async` (`bool`): Set to `True` to send asynchronously. Defaults to `False`.
+- **Return value:** Same as `send_angles()` by default. Returns `None` when sent asynchronously.
+
+#### `go_home()`
+
+- **Function:** Move all six joints to 0° at speed `10`.
+- **Usage:** Call `go_home()` on the serial class `MyCobot280`. On `MyCobot280Socket`, use `go_home(_async=False)` and set `_async` to `True` for asynchronous operation.
+- **Return value:** Same as `send_angles()` by default. Returns `None` when sent asynchronously.
+
 #### `get_coords(angles=None)`
 
 - **Function:** Retrieves the robotic arm's coordinates relative to a reference frame; supports calculating coordinates based on provided joint angle values.
@@ -320,6 +340,12 @@ In TCP mode, firmware timeout or partial-frame responses are also logged by the 
   - mode: `(int)` 0 - angluar, 1 - linear
 - **Return value:** 
   - `1`: complete
+
+#### `wait(t)`
+
+- **Function:** Pause the calling Python thread for the specified time. This method neither pauses robot motion nor checks whether the robot has reached its target.
+- **Parameter:** `t` (`int` or `float`) is the number of seconds to wait. It must be zero or greater.
+- **Return value:** The current robot instance (`self`) for method chaining.
 
 #### `pause()`
 
@@ -830,6 +856,14 @@ In TCP mode, firmware timeout or partial-frame responses are also logged by the 
   - `pin_val`: (int) Duty cycle 0 ~ 256; 128 means 50%
 - **Return value**：
   - `1`: complete
+
+#### `is_torque_gripper()`
+
+- **Function:** Read the gripper firmware version to determine whether the gripper supports force control.
+- **Return value:**
+  - `1`: Force-controlled gripper (major version 3, minor version 40 or higher).
+  - `0`: Gripper without force control (major version 3, minor version 0 through 10).
+  - `-1`: Unknown gripper type or failed firmware version read.
 
 #### `set_HTS_gripper_torque(torque)`
 

@@ -916,4 +916,4 @@ class MechArmSocket(CommandGenerator):
         self.sock.close()
         
     def go_home(self, _async=False):
-        self.sync_send_angles([0, 0, 0, 0, 0, 0], 30, _async=_async)
+        self.send_angles([0, 0, 0, 0, 0, 0], 30, _async=_async)

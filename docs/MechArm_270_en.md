@@ -27,6 +27,16 @@ mc.send_angle(1, 40, 20)
 - **function：** get system version
 - **Return value：** system version
 
+#### `get_modify_version()`
+
+- **Function:** Read the revision number of the main controller firmware.
+- **Return value:** The firmware revision number.
+
+#### `clear_queue()`
+
+- **Function:** Clear pending commands from the robot's queue.
+- **Return value:** `1` on success.
+
 #### `get_basic_version()`
 
 - **function：** Get basic firmware version for M5 version
@@ -170,6 +180,26 @@ mc.send_angle(1, 40, 20)
   - `angles`: a list of degree value(`List[float]`), length 6
   - `speed`: (`int`) 1 ~ 100
 
+#### `get_radians()`
+
+- **Function:** Read the current angles of all six joints in radians.
+- **Return value:** A list of radians (`List[float]`) in joint order from 1 to 6, rounded to three decimal places.
+
+#### `send_radians(radians, speed, _async=False)`
+
+- **Function:** Move all six joints to target angles specified in radians.
+- **Parameters:**
+  - `radians` (`List[float]`): Six target angles in radians, ordered from joint 1 to joint 6.
+  - `speed` (`int`): Movement speed from 1 to 100.
+  - `_async` (`bool`): Set to `True` to send asynchronously. Defaults to `False`.
+- **Return value:** Same as `send_angles()` by default. Returns `None` when sent asynchronously.
+
+#### `go_home(_async=False)`
+
+- **Function:** Move all six joints to 0°. The serial class `MechArm270` uses speed `10`, and `MechArmSocket` uses speed `30`.
+- **Parameter:** `_async` (`bool`) defaults to `False`. Set it to `True` to send asynchronously.
+- **Return value:** `MechArm270` returns the result of `send_angles()` by default and `None` when sent asynchronously. `MechArmSocket` always returns `None`.
+
 #### `get_coords()`
 
 - **function:** Obtain robot arm coordinates from a base based coordinate system
@@ -209,6 +239,12 @@ mc.send_angle(1, 40, 20)
 
 - **Function:** Get the planned coordinates of the robot arm from the reference-based coordinate system
 - **Return value:** List of floating point coordinates: [x, y, z, rx, ry, rz]
+
+#### `wait(t)`
+
+- **Function:** Pause the calling Python thread for the specified time. This method neither pauses robot motion nor checks whether the robot has reached its target.
+- **Parameter:** `t` (`int` or `float`) is the number of seconds to wait. It must be zero or greater.
+- **Return value:** The current robot instance (`self`) for method chaining.
 
 #### `pause()`
 
@@ -602,6 +638,14 @@ mc.send_angle(1, 40, 20)
   - `channel` : (int): IO number.
   - `frequency`: (int): clock frequency
   - `pin_val`: (int) Duty cycle 0 ~ 256; 128 means 50%
+
+#### `is_torque_gripper()`
+
+- **Function:** Read the gripper firmware version to determine whether the gripper supports force control.
+- **Return value:**
+  - `1`: Force-controlled gripper (major version 3, minor version 40 or higher).
+  - `0`: Gripper without force control (major version 3, minor version 0 through 10).
+  - `-1`: Unknown gripper type or failed firmware version read.
 
 #### `set_HTS_gripper_torque(torque)`
 
