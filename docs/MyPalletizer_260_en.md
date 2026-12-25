@@ -136,6 +136,11 @@ mc.send_angle(1, 40, 20)
   - `speed` (`int`): Movement speed.
 - **Return value:** `None`. The method does not wait for a reply.
 
+#### `go_home()`
+
+- **Function:** Move all four joints to 0° at speed `20`.
+- **Return value:** `None`.
+
 #### `get_coords()`
 
 - **function:** Obtain robot arm coordinates from a base based coordinate system
