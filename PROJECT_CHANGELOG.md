@@ -9,7 +9,7 @@
 #### 新增
 
 - MyCobot 280 M5 串口和 Socket 新增底座通用 I2C 接口 `get_i2c_data()`、`set_i2c_data()`，协议命令为 `0xC4`。
-- 读成功返回 `list`，写成功返回 `1`；失败返回协议错误码 `1/2/3`，无回包返回 `-1`。
+- 读成功返回 `list`，设备报错时返回错误码 `1/2/3`。写成功返回 `1`，设备报错时返回 `[0, 错误码]`。无回包或回包无效均返回 `-1`。
 - `reg=0xFFFF` 表示不写寄存器。该接口主机等待 300 ms，超时不重发。
 - 已将实机验证过的底座 I2C 传感器读法合并进 MyCobot 280 中英文 API 文档第 12 节。
 - MechArm 270 M5 串口和 Socket 同步新增底座通用 I2C 接口 `get_i2c_data()`、`set_i2c_data()`，协议、返回值和 300 ms 等待与 280 一致。
@@ -19,6 +19,13 @@
 
 - `get_i2c_data()` 的读取长度参数由 `n` 改为 `data_len`。
 - 串口 `GET_SSID_PWD` 读路径补上 `_read` 调试日志，有回包和空包都会输出。
+- MyCobot 280 和 MechArm 270 中英文 API 文档补充 `get_basic_io_mode()` 的 `0xFF`（255，未设置）及各引脚的上电默认模式。
+
+#### 修复
+
+- 两款 M5 的串口和 Socket 底座 I2C 读写长度按 `0x01 ~ 0x20` 校验，支持 1～32 字节。串口 `0xC4` 回包的长度字段上限调整为 35，其他命令不变。同步更新中英文文档和接口注释。
+- `parse_basic_io_reply()` 要求 A0～A3 回包恰好为 7 字节，长度字段为 `0x04`，不符合时返回 `-1`。
+- 280 和 270 的串口及 Socket 写接口 `set_i2c_data()` 保留失败状态字，无从机应答返回 `[0, 1]`，与写成功的 `1` 区分。同步更新中英文文档和接口注释。
 
 #### 验证
 
@@ -26,6 +33,9 @@
 - `tests/mecharm270_i2c_test.py` 和 `tests/mecharmsocket_i2c_test.py` 覆盖 270 串口和 Socket 的同类场景。
 - 底座 I2C 已在 MyCobot 280 和 MechArm 270 上实机验证 Ultrasonic-I2C、Joystick2、ToF Ranging Unit、RFID2、ENV-IV 和 1-to-3 HUB。
 - `tests/common_read_regression_test.py` 覆盖串口 `GET_SSID_PWD` 有回包和空包时的 `_read` 日志与返回值。
+- 新增 `tests/basic_i2c_length_test.py` 覆盖长帧读写、越界拦截和回包数据不足。I2C、底座 IO、公共收发与 UNO Q Bridge 离线测试共 111 项通过。
+- 离线验证 A0～A3 正常帧、空包、短帧、超长帧、粘包和全部非法长度字段，确认 A3 的 `0xFF` 仍能正常返回。
+- 扩展四种连接方式的 I2C 测试，覆盖读写错误码 `1/2/3` 和写入无回包不重试，相关离线测试共 127 项通过。回放已有日志，确认写成功和无从机应答返回不同结果。
 
 ### 2026-12-24
 

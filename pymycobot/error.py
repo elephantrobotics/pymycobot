@@ -11,6 +11,7 @@ from pymycobot.robot_info import RobotLimit
 # In order to support end control, ID 7 is allowed.
 MIN_ID = 0
 MAX_ID = 7
+MAX_BASIC_I2C_DATA_LEN = 0x20
 
 # In fact, most joints cannot reach plus or minus 180 angles.
 # There may be a value greater than 180 when reading the angle,
@@ -964,16 +965,16 @@ def calibration_parameters(**kwargs):
                             parameter, value))
             elif parameter == "i2c_len":
                 check_value_type(parameter, value_type, MyCobot280DataException, int)
-                if not 1 <= value <= 20:
+                if not 1 <= value <= MAX_BASIC_I2C_DATA_LEN:
                     raise MyCobot280DataException(
-                        "The value supported by parameter {} is in 1 ~ 20, but the received value is {}".format(
-                            parameter, value))
+                        "The value supported by parameter {} is in 1 ~ {}, but the received value is {}".format(
+                            parameter, MAX_BASIC_I2C_DATA_LEN, value))
             elif parameter == "i2c_data":
                 check_value_type(parameter, value_type, MyCobot280DataException, list)
-                if not 1 <= len(value) <= 20:
+                if not 1 <= len(value) <= MAX_BASIC_I2C_DATA_LEN:
                     raise MyCobot280DataException(
-                        "The length of parameter {} should be 1 ~ 20, but the received length is {}".format(
-                            parameter, len(value)))
+                        "The length of parameter {} should be 1 ~ {}, but the received length is {}".format(
+                            parameter, MAX_BASIC_I2C_DATA_LEN, len(value)))
                 for data_byte in value:
                     if not isinstance(data_byte, int) or not 0 <= data_byte <= 255:
                         raise MyCobot280DataException(
@@ -1427,16 +1428,16 @@ def calibration_parameters(**kwargs):
                             parameter, value))
             elif parameter == "i2c_len":
                 check_value_type(parameter, value_type, MechArmDataException, int)
-                if not 1 <= value <= 20:
+                if not 1 <= value <= MAX_BASIC_I2C_DATA_LEN:
                     raise MechArmDataException(
-                        "The value supported by parameter {} is in 1 ~ 20, but the received value is {}".format(
-                            parameter, value))
+                        "The value supported by parameter {} is in 1 ~ {}, but the received value is {}".format(
+                            parameter, MAX_BASIC_I2C_DATA_LEN, value))
             elif parameter == "i2c_data":
                 check_value_type(parameter, value_type, MechArmDataException, list)
-                if not 1 <= len(value) <= 20:
+                if not 1 <= len(value) <= MAX_BASIC_I2C_DATA_LEN:
                     raise MechArmDataException(
-                        "The length of parameter {} should be 1 ~ 20, but the received length is {}".format(
-                            parameter, len(value)))
+                        "The length of parameter {} should be 1 ~ {}, but the received length is {}".format(
+                            parameter, MAX_BASIC_I2C_DATA_LEN, len(value)))
                 for data_byte in value:
                     if not isinstance(data_byte, int) or not 0 <= data_byte <= 255:
                         raise MechArmDataException(

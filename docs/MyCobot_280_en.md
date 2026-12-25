@@ -903,8 +903,14 @@ For serial `MyCobot280` and `MyCobot280Socket`, A0-A3 succeed with `[pin_no, val
 - **Parameters:**
   - `pin_no` (`int`): `2, 5, 21, 22, 26, 35, 36`
 - **Return value:**
-  - Success: `[pin_no, pin_mode]`, where `pin_mode` is `0` for input and `1` for output
+  - Success: `[pin_no, pin_mode]`
   - Failure: `-1`
+
+| `pin_mode` | Meaning | Pins in this mode at power-on |
+| --- | --- | --- |
+| `0` | Input | `35`, `36` |
+| `1` | Output | `2`, `5` |
+| `0xFF` (`255`) | GPIO mode has not been set since power-on | `21`, `22`, `26` |
 
 ### 12. Base general I2C
 
@@ -916,11 +922,11 @@ These APIs apply only to the 280 M5, and are available on serial `MyCobot280` an
 - **Parameters:**
   - `addr` (`int`): 7-bit address, `0x00 ~ 0x7D`
   - `reg` (`int`): register address. `0xFFFF` means no register write. `reg <= 0xFF` uses an 8-bit register, otherwise a 16-bit register
-  - `data_len` (`int`): number of bytes to read, `1 ~ 20`
+  - `data_len` (`int`): number of bytes to read, `1 ~ 32` (`0x01 ~ 0x20`)
 - **Return value:**
   - Success: `list`, for example `[0x12, 0x34]`
   - Failure: `1` no slave ACK, `2` timeout, `3` invalid parameter
-  - No reply: `-1`
+  - Missing or invalid reply: `-1`
 
 #### `set_i2c_data(addr, reg, data)`
 
@@ -928,15 +934,15 @@ These APIs apply only to the 280 M5, and are available on serial `MyCobot280` an
 - **Parameters:**
   - `addr` (`int`): 7-bit address, `0x00 ~ 0x7D`
   - `reg` (`int`): register address. `0xFFFF` means no register write
-  - `data` (`list`): bytes to write, length `1 ~ 20`, each item `0 ~ 255`
+  - `data` (`list`): list of `1 ~ 32` bytes (`0x01 ~ 0x20`), each in the range `0 ~ 255`
 - **Return value:**
   - Success: `1`
-  - Failure: `1` no slave ACK, `2` timeout, `3` invalid parameter
-  - No reply: `-1`
+  - Device error: `[0, 1]` no slave ACK, `[0, 2]` timeout, `[0, 3]` invalid parameter
+  - Missing or invalid reply: `-1`
 
 #### Verified base I2C modules
 
-The following records modules that have been verified on hardware with `get_i2c_data()` / `set_i2c_data()`. The generic APIs return raw bytes only. Unit conversion is done in the application.
+The following modules have been tested with `get_i2c_data()` and `set_i2c_data()`. On success, `get_i2c_data()` returns raw bytes. Convert them to physical units in your application.
 
 - Ultrasonic-I2C
 - Joystick2, including axes, button, and RGB LED
@@ -948,11 +954,11 @@ The following records modules that have been verified on hardware with `get_i2c_
 Notes:
 
 - The host waits `300 ms` for each I2C transfer and does not retry on timeout. This covers only the bus reply. Sensor measurement time, such as ultrasonic ranging, SHT40 conversion, and BMP280 forced measurement, must be waited in the application.
-- `set_i2c_data()` returns `1` on success. A failed write may also return `1`, because the success value and error code `1` are currently the same. Read the device again after a write to confirm it is online.
+- Use `write_ret == 1` to check whether `set_i2c_data()` succeeded. In a device error reply, the first byte of `[0, error_code]` indicates that the write failed.
 - `reg=0xFFFF` means this transfer has no register address.
 - Calling the generic I2C APIs occupies `GPIO21` / `GPIO22`. After testing, `get_tof_distance()` can return the bus to the onboard TOF.
 - Let only one flow occupy the bus at a time. Replace the serial port in the examples with the actual port. Socket use is the same; create a `MyCobot280Socket` instance instead.
-- The examples below assume `mc` has already been created. In real use, check that the return value is a `list` first.
+- The examples below assume you have already created `mc`. Check that `get_i2c_data()` returned a `list` before processing the data.
 
 ```python
 from pymycobot import MyCobot280
@@ -1400,7 +1406,7 @@ Full temperature, humidity, and pressure conversion still follows the ENV-IV exa
 | ToF `status != 11`, distance `8190` / `8191` | This ranging is invalid; the module is still online |
 | RFID version can be read, polling fails | Module is online; no card, or the card is too far |
 | Naked SHT40 read times out | Measurement command `0xFD` has not been written |
-| Write API returns `1` | May be write success or no slave; read again to confirm |
+| Write returns `[0, 1]` | The device did not acknowledge the write. Check its address, power supply and wiring. |
 
 ### 13. WLAN Setting
 

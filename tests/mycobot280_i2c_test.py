@@ -100,24 +100,26 @@ def test_get_i2c_data_sends_16bit_register(monkeypatch):
     assert fake_serial.writes == [request]
 
 
-def test_i2c_returns_protocol_error_code(monkeypatch):
+@pytest.mark.parametrize("error_code", [1, 2, 3])
+def test_i2c_returns_protocol_error_code(monkeypatch, error_code):
     request = bytes([0xFE, 0xFE, 0x07, 0xC4, 0x00, 0x50, 0x00, 0x10, 0x01, 0xFA])
     robot, _fake_serial = make_serial_robot(
         monkeypatch,
-        {request: bytes([0xFE, 0xFE, 0x04, 0xC4, 0x00, 0x02, 0xFA])},
+        {request: bytes([0xFE, 0xFE, 0x04, 0xC4, 0x00, error_code, 0xFA])},
     )
 
-    assert robot.get_i2c_data(0x50, 0x10, 1) == 2
+    assert robot.get_i2c_data(0x50, 0x10, 1) == error_code
 
 
-def test_set_i2c_data_returns_protocol_error_code(monkeypatch):
+@pytest.mark.parametrize("error_code", [1, 2, 3])
+def test_set_i2c_data_returns_status_and_error_code(monkeypatch, error_code):
     request = bytes([0xFE, 0xFE, 0x08, 0xC4, 0x01, 0x50, 0x00, 0x10, 0x01, 0xAA, 0xFA])
     robot, _fake_serial = make_serial_robot(
         monkeypatch,
-        {request: bytes([0xFE, 0xFE, 0x04, 0xC4, 0x00, 0x03, 0xFA])},
+        {request: bytes([0xFE, 0xFE, 0x04, 0xC4, 0x00, error_code, 0xFA])},
     )
 
-    assert robot.set_i2c_data(0x50, 0x10, [0xAA]) == 3
+    assert robot.set_i2c_data(0x50, 0x10, [0xAA]) == [0, error_code]
 
 
 def test_i2c_no_reply_returns_minus_one_without_retry(monkeypatch):
@@ -125,6 +127,8 @@ def test_i2c_no_reply_returns_minus_one_without_retry(monkeypatch):
 
     assert robot.get_i2c_data(0x50, 0x10, 1) == -1
     assert len(fake_serial.writes) == 1
+    assert robot.set_i2c_data(0x50, 0x10, [0xAA]) == -1
+    assert len(fake_serial.writes) == 2
 
 
 def test_i2c_rejects_invalid_address(monkeypatch):

@@ -1023,7 +1023,7 @@ class MyCobot280Socket(CommandGenerator):
         Args:
             addr: 7-bit I2C address, 0x00 ~ 0x7D.
             reg: register address. 0xFFFF means no register write.
-            data_len: number of bytes to read, 1 ~ 20.
+            data_len: number of bytes to read, 1 ~ 32 (0x01 ~ 0x20).
         """
         self.calibration_parameters(
             class_name=self.__class__.__name__,
@@ -1049,7 +1049,12 @@ class MyCobot280Socket(CommandGenerator):
         Args:
             addr: 7-bit I2C address, 0x00 ~ 0x7D.
             reg: register address. 0xFFFF means no register write.
-            data: byte list, length 1 ~ 20.
+            data: byte list, length 1 ~ 32 (0x01 ~ 0x20).
+
+        Returns:
+            1 on success, [0, error_code] on a device error, or -1 for a missing
+            or invalid reply. Error codes are 1 (no slave ACK), 2 (timeout)
+            and 3 (invalid parameter).
         """
         self.calibration_parameters(
             class_name=self.__class__.__name__,

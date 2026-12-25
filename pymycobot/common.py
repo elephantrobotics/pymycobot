@@ -12,7 +12,7 @@ from pymycobot.robot_info import Robot320Info
 from pymycobot.language import get_local_language
 
 from pymycobot.log import setup_logging
-from pymycobot.error import calibration_parameters
+from pymycobot.error import MAX_BASIC_I2C_DATA_LEN, calibration_parameters
 
 
 class ProGripper(object):
@@ -1177,7 +1177,7 @@ def _format_debug_bytes(data):
 
 def parse_basic_io_reply(real_command, data, genre):
     """Parse A0-A3 replies into [pin_no, value]."""
-    if not data or len(data) < 7:
+    if not data or len(data) != 7 or data[2] != 0x04:
         return -1
     if (
         data[0] != ProtocolCode.HEADER
@@ -1199,7 +1199,7 @@ def parse_basic_io_reply(real_command, data, genre):
 
 
 def parse_i2c_reply(real_command, data):
-    """Parse C4 I2C replies into data list, 1, protocol error code, or -1."""
+    """Return read data or an error code, write status or [0, error_code], or -1 for invalid replies."""
     if not data or len(data) < 6:
         return -1
     if (
@@ -1211,15 +1211,17 @@ def parse_i2c_reply(real_command, data):
     ):
         return -1
 
+    request_rw = real_command[4]
     status = data[4]
     if status == 0x00:
         if len(data) != 7 or data[5] not in (0x01, 0x02, 0x03):
             return -1
+        if request_rw == 0x01:
+            return [status, data[5]]
         return data[5]
     if status != 0x01:
         return -1
 
-    request_rw = real_command[4]
     if request_rw == 0x01:
         if len(data) != 6:
             return -1
@@ -1376,6 +1378,10 @@ def read(self, genre, method=None, command=None, _class=None, timeout=None, real
             return datas
         elif genre == ProtocolCode.GET_ACCEI_DATA:
             wait_time = 1
+        max_data_len = 30
+        if genre == ProtocolCode.BASIC_I2C_TRANSACT and self.__class__.__name__ in ("MyCobot280", "MechArm270"):
+            # C4 read replies include the command, status and footer in LEN.
+            max_data_len = MAX_BASIC_I2C_DATA_LEN + 3
         while True and time.time() - t < wait_time:
             data = self._serial_port.read()
             if not data:
@@ -1407,7 +1413,7 @@ def read(self, genre, method=None, command=None, _class=None, timeout=None, real
                 break
             elif len(datas) == 2:
                 data_len = struct.unpack("b", data)[0]
-                if data_len < 0 or data_len > 30:
+                if data_len < 0 or data_len > max_data_len:
                     data_len = -1
                     continue
                 datas += data
