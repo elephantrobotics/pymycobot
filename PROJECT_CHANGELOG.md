@@ -12,11 +12,14 @@
 - 读成功返回 `list`，写成功返回 `1`；失败返回协议错误码 `1/2/3`，无回包返回 `-1`。
 - `reg=0xFFFF` 表示不写寄存器。该接口主机等待 300 ms，超时不重发。
 - 已将实机验证过的底座 I2C 传感器读法合并进 MyCobot 280 中英文 API 文档第 12 节。
+- MechArm 270 M5 串口和 Socket 同步新增底座通用 I2C 接口 `get_i2c_data()`、`set_i2c_data()`，协议、返回值和 300 ms 等待与 280 一致。
+- 已将同一套传感器读法写入 MechArm 270 中英文 API 文档第 11 节，后面章节编号顺延。
 
 #### 验证
 
 - `tests/mycobot280_i2c_test.py` 和 `tests/mycobot280socket_i2c_test.py` 覆盖读写成功、无寄存器访问、16 位寄存器、协议错误码、无回包不重试和非法参数。
-- 底座 I2C 已实机验证 Ultrasonic-I2C、Joystick2、ToF Ranging Unit、RFID2、ENV-IV 和 1-to-3 HUB。
+- `tests/mecharm270_i2c_test.py` 和 `tests/mecharmsocket_i2c_test.py` 覆盖 270 串口和 Socket 的同类场景。
+- 底座 I2C 已在 MyCobot 280 和 MechArm 270 上实机验证 Ultrasonic-I2C、Joystick2、ToF Ranging Unit、RFID2、ENV-IV 和 1-to-3 HUB。
 
 ### 2026-12-24
 

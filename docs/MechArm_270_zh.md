@@ -673,7 +673,503 @@ mc.send_angle(1, 40, 20)
   - 成功：`[pin_no, pin_mode]`，其中 `pin_mode` 为 `0` 输入、`1` 输出
   - 失败：`-1`
 
-### 11. WLAN 设置
+### 11. 底座通用 I2C
+
+以下接口仅适用于 270 M5，串口 `MechArm270` 和 `MechArmSocket` 可用。SDA=`GPIO21`，SCL=`GPIO22`。上电默认仍是 TOF；调用 `C4`、`C0` 或 21/22 的 GPIO 命令会占用这对脚。该接口主机等待 `300 ms`，超时不重发。
+
+#### `get_i2c_data(addr, reg, n)`
+
+- **功能:** 从底座 I2C 设备读取数据。
+- **参数:**
+  - `addr` (`int`)：7 位地址，`0x00 ~ 0x7D`
+  - `reg` (`int`)：寄存器地址。`0xFFFF` 表示不写寄存器；`reg <= 0xFF` 按 8 位寄存器，否则按 16 位寄存器
+  - `n` (`int`)：读取长度，`1 ~ 20`
+- **返回值:**
+  - 成功：`list`，例如 `[0x12, 0x34]`
+  - 失败：`1` 无从机应答，`2` 超时，`3` 参数非法
+  - 无回包：`-1`
+
+#### `set_i2c_data(addr, reg, data)`
+
+- **功能:** 向底座 I2C 设备写入数据。
+- **参数:**
+  - `addr` (`int`)：7 位地址，`0x00 ~ 0x7D`
+  - `reg` (`int`)：寄存器地址。`0xFFFF` 表示不写寄存器
+  - `data` (`list`)：写入字节列表，长度 `1 ~ 20`，每个元素 `0 ~ 255`
+- **返回值:**
+  - 成功：`1`
+  - 失败：`1` 无从机应答，`2` 超时，`3` 参数非法
+  - 无回包：`-1`
+
+#### 已验证的底座 I2C 模块
+
+下面记录已用 `get_i2c_data()` / `set_i2c_data()` 实机验证过的模块读法。通用接口只返回原始字节，单位换算在应用层完成。
+
+- Ultrasonic-I2C
+- Joystick2，含坐标、按键和 RGB 灯
+- ToF Ranging Unit（VL53L0X）
+- RFID2
+- ENV-IV（SHT40 + BMP280）
+- 1-to-3 HUB
+
+使用注意：
+
+- 主机每次 I2C 等待 `300 ms`，超时不重发。这只覆盖总线应答。超声波测距、SHT40 转换、BMP280 强制测量等传感器自己的时间，要在应用层另等。
+- `set_i2c_data()` 成功返回 `1`。写失败时也可能看到 `1`，因为写成功值和错误码 `1` 目前相同。写完后应再读一次，确认设备在线。
+- `reg=0xFFFF` 表示这次传输不带寄存器地址。
+- 调用通用 I2C 后会占用 `GPIO21` / `GPIO22`。测完后可用 `get_tof_distance()` 把总线还给板载 TOF。
+- 一次只让一个流程占用总线。示例里的串口请换成实际端口。Socket 用法相同，只需改成 `MechArmSocket` 实例。
+- 下面示例默认已经创建 `mc`。实际使用时应先判断返回值是否为 `list`。
+
+```python
+from pymycobot import MechArm270
+import time
+
+mc = MechArm270("COM3")
+```
+
+| 模块 | 地址 | 读法要点 | 应用层换算 |
+|---|---|---|---|
+| Ultrasonic-I2C | `0x57` | 写 `[0x01]`，等 `100~120 ms`，再读 3 字节 | 24 bit 微米值 `/ 1000` 得 mm |
+| Joystick2 | `0x63` | 读 `0x00` 共 4 字节，读 `0x20` 共 1 字节；RGB 写 `0x30` | X/Y 小端；按键 `0` 按下；灯为 `BB GG RR` |
+| ToF Ranging Unit | `0x29` | 先初始化 VL53L0X，再单次测距 | `status == 11` 时距离单位 mm |
+| RFID2 | `0x28` | 初始化后寻卡、防冲突，再读 FIFO | 前 4 字节为 UID，第 5 字节为 BCC |
+| ENV-IV SHT40 | `0x44` | 写 `0xFD`，等约 `10 ms`，再读 6 字节 | 温度 °C，湿度 %RH |
+| ENV-IV BMP280 | `0x76` | 读 ID 和校准系数，强制测量后读数 | 气压 hPa；也会给出一路温度 |
+| 1-to-3 HUB | 无 | 三路并联，没有自己的地址 | 仍按各传感器原地址访问 |
+
+地址相同的设备不能同时挂在 HUB 或同一条底座 I2C 上。例如 ToF Ranging Unit 是 `0x29`，板载 TOF 也可能是 `0x29`。
+
+##### Ultrasonic-I2C
+
+地址 `0x57`，无寄存器访问。写 `[0x01]` 启动一次测距，必须等待 `100~120 ms`。立刻读会失败，常见返回 `1`。读回 3 字节后，按 24 bit 微米值换算毫米。
+
+```python
+write_ret = mc.set_i2c_data(0x57, 0xFFFF, [0x01])
+if write_ret != 1:
+    print("失败", write_ret)
+else:
+    time.sleep(0.12)
+    data = mc.get_i2c_data(0x57, 0xFFFF, 3)
+    if isinstance(data, list) and len(data) == 3:
+        distance_mm = ((data[0] << 16) | (data[1] << 8) | data[2]) / 1000
+        print(distance_mm)
+    else:
+        print("失败", data)
+```
+
+##### Joystick2
+
+地址 `0x63`。
+
+- 寄存器 `0x00` 读 4 字节：X、Y 各 16 bit，小端，范围 `0~65535`。
+- 寄存器 `0x20` 读 1 字节：`0` 按下，`1` 松开。
+- 寄存器 `0x30` 写 RGB。写 3 字节，顺序 `BB GG RR`。红 `[0, 0, 255]`，绿 `[0, 255, 0]`，蓝 `[255, 0, 0]`。
+
+```python
+xy = mc.get_i2c_data(0x63, 0x00, 4)
+btn = mc.get_i2c_data(0x63, 0x20, 1)
+if isinstance(xy, list) and len(xy) == 4:
+    x = xy[0] | (xy[1] << 8)
+    y = xy[2] | (xy[3] << 8)
+    print(x, y)
+else:
+    print("失败", xy)
+if isinstance(btn, list) and len(btn) == 1:
+    print("pressed" if btn[0] == 0 else "released")
+else:
+    print("失败", btn)
+
+rgb_bgr = [0x00, 0x00, 0xFF]  # 红，BB GG RR
+write_ret = mc.set_i2c_data(0x63, 0x30, rgb_bgr)
+rgb_read = mc.get_i2c_data(0x63, 0x30, 3)
+if write_ret == 1 and rgb_read == rgb_bgr:
+    print(rgb_read)
+else:
+    print("失败", write_ret, rgb_read)
+```
+
+灯的观感颜色可能和名称不完全一样；全 `0` 不一定看起来像熄灭。文档按协议记录写入值，不以观感颜色作为判定条件。写完后应再读回 3 字节，确认与写入一致。
+
+##### ToF Ranging Unit
+
+芯片 VL53L0X，地址 `0x29`。上电后不能直接读出有效距离，必须先初始化。芯片 ID 寄存器 `0xC0` 期望 `[238]`，即 `0xEE`。量程大约 `3~200 cm`。
+
+结果寄存器 `0x14` 读 12 字节：
+
+- `status = (raw[0] & 0x78) >> 3`
+- `distance_mm = (raw[10] << 8) | raw[11]`
+- `status == 11` 表示测距完成且有效
+- `status == 9`，或距离 `8190` / `8191`，表示本次测距无效。这不是 I2C 失败。视野里没有有效目标时常见这种情况。
+
+下面是实机通过的初始化和单次测距流程。
+
+```python
+TOF_ADDR = 0x29
+
+def tof_read(reg, n):
+    data = mc.get_i2c_data(TOF_ADDR, reg, n)
+    if not isinstance(data, list) or len(data) != n:
+        raise RuntimeError("ToF read 0x{:02X} failed: {}".format(reg, data))
+    return data
+
+def tof_write(reg, payload):
+    ret = mc.set_i2c_data(TOF_ADDR, reg, payload)
+    if ret != 1:
+        raise RuntimeError("ToF write 0x{:02X} failed: {}".format(reg, ret))
+
+def tof_write_u8(reg, value):
+    tof_write(reg, [value])
+
+def tof_write_seq(seq):
+    for reg, value in seq:
+        tof_write_u8(reg, value)
+
+def tof_wait_interrupt():
+    status = tof_read(0x13, 1)[0]
+    for _ in range(100):
+        if (status & 0x07) != 0:
+            return status
+        time.sleep(0.02)
+        status = tof_read(0x13, 1)[0]
+    raise RuntimeError("ToF interrupt timeout: {}".format(status))
+
+def tof_init():
+    chip_id = tof_read(0xC0, 1)
+    if chip_id != [0xEE]:
+        raise RuntimeError("ToF chip id unexpected: {}".format(chip_id))
+    tof_write_u8(0xBF, 0x00)
+    time.sleep(0.001)
+    tof_write_u8(0xBF, 0x01)
+    time.sleep(0.001)
+    tof_write_u8(0x89, tof_read(0x89, 1)[0])
+    tof_write_seq([(0x88, 0x00), (0x80, 0x01), (0xFF, 0x01), (0x00, 0x00)])
+    tof_write_u8(0x91, tof_read(0x91, 1)[0])
+    tof_write_seq([(0x00, 0x01), (0xFF, 0x00), (0x80, 0x00)])
+    tof_write_u8(0x60, tof_read(0x60, 1)[0])
+    tof_write_seq([
+        (0xFF, 0x01), (0x00, 0x00), (0xFF, 0x00), (0x09, 0x00), (0x10, 0x00), (0x11, 0x00),
+        (0x24, 0x01), (0x25, 0xFF), (0x75, 0x00), (0xFF, 0x01), (0x4E, 0x2C), (0x48, 0x00),
+        (0x30, 0x20), (0xFF, 0x00), (0x30, 0x09), (0x54, 0x00), (0x31, 0x04), (0x32, 0x03),
+        (0x40, 0x83), (0x46, 0x25), (0x60, 0x00), (0x27, 0x00), (0x50, 0x06), (0x51, 0x00),
+        (0x52, 0x96), (0x56, 0x08), (0x57, 0x30), (0x61, 0x00), (0x62, 0x00), (0x64, 0x00),
+        (0x65, 0x00), (0x66, 0xA0), (0xFF, 0x01), (0x22, 0x32), (0x47, 0x14), (0x49, 0xFF),
+        (0x4A, 0x00), (0xFF, 0x00), (0x7A, 0x0A), (0x7B, 0x00), (0x78, 0x21), (0xFF, 0x01),
+        (0x23, 0x34), (0x42, 0x00), (0x44, 0xFF), (0x45, 0x26), (0x46, 0x05), (0x40, 0x40),
+        (0x0E, 0x06), (0x20, 0x1A), (0x43, 0x40), (0xFF, 0x00), (0x34, 0x03), (0x35, 0x44),
+        (0xFF, 0x01), (0x31, 0x04), (0x4B, 0x09), (0x4C, 0x05), (0x4D, 0x04), (0xFF, 0x00),
+        (0x44, 0x00), (0x45, 0x20), (0x47, 0x08), (0x48, 0x28), (0x67, 0x00), (0x70, 0x04),
+        (0x71, 0x01), (0x72, 0xFE), (0x76, 0x00), (0x77, 0x00), (0xFF, 0x01), (0x0D, 0x01),
+        (0xFF, 0x00), (0x80, 0x01), (0x01, 0xF8), (0xFF, 0x01), (0x8E, 0x01), (0x00, 0x01),
+        (0xFF, 0x00), (0x80, 0x00),
+    ])
+    tof_write_u8(0x0A, 0x04)
+    tof_write_u8(0x84, tof_read(0x84, 1)[0])
+    tof_write_seq([(0x0B, 0x01), (0x01, 0xE8), (0x01, 0x01), (0x00, 0x41)])
+    tof_wait_interrupt()
+    tof_write_seq([(0x0B, 0x01), (0x00, 0x00), (0x01, 0x02), (0x00, 0x01)])
+    tof_wait_interrupt()
+    tof_write_seq([(0x0B, 0x01), (0x00, 0x00), (0x01, 0xE8), (0x80, 0x01), (0xFF, 0x01), (0x00, 0x00)])
+    tof_write_u8(0x91, tof_read(0x91, 1)[0])
+    tof_write_seq([(0x00, 0x01), (0xFF, 0x00), (0x80, 0x00)])
+    tof_write(0x44, [0x00, 0x0C])
+    tof_write_seq([(0x57, 0x50), (0x56, 0x08), (0x50, 0x08)])
+    tof_write(0x51, [0x00, 0x73])
+    tof_write_seq([
+        (0x46, 0x1C), (0x48, 0x48), (0x47, 0x08), (0x32, 0x03), (0x30, 0x07),
+        (0xFF, 0x01), (0x30, 0x20), (0xFF, 0x00), (0x70, 0x06),
+    ])
+    tof_write(0x71, [0x01, 0xD3])
+    tof_write(0x04, [0x00, 0x00, 0x00, 0x21])
+
+def tof_read_distance():
+    tof_write_seq([(0x80, 0x01), (0xFF, 0x01), (0x00, 0x00)])
+    tof_write_u8(0x91, tof_read(0x91, 1)[0])
+    tof_write_seq([(0x00, 0x01), (0xFF, 0x00), (0x80, 0x00), (0x00, 0x01)])
+
+    start = tof_read(0x00, 1)[0]
+    for _ in range(100):
+        if (start & 0x01) == 0:
+            break
+        time.sleep(0.02)
+        start = tof_read(0x00, 1)[0]
+    else:
+        raise RuntimeError("ToF range start timeout: {}".format(start))
+
+    tof_wait_interrupt()
+    raw = tof_read(0x14, 12)
+    tof_write_u8(0x0B, 0x01)
+    status = (raw[0] & 0x78) >> 3
+    distance_mm = (raw[10] << 8) | raw[11]
+    return status, distance_mm, raw
+
+tof_init()
+status, distance_mm, raw = tof_read_distance()
+if status == 11:
+    print(distance_mm)
+else:
+    print("失败", status, distance_mm)
+```
+
+##### RFID2
+
+芯片 WS1850S，地址 `0x28`。寄存器读写兼容 MFRC522。版本寄存器 `0x37` 期望 `[21]`，即 `0x15`。不要用旧 RC522 的 `0x91` / `0x92` 判断在线。
+
+读卡流程：软复位并初始化，先发 WUPA `0x52`，失败再发 REQA `0x26`，然后防冲突 `0x93 0x20`，最后从 FIFO `0x09` 读 5 字节。前 4 字节是 UID，第 5 字节是 BCC。卡需要贴到大约 `20 mm` 以内。
+
+没卡时，寻卡会因定时器超时失败。版本寄存器仍能读到 `[21]`。这表示模块在线，只是这次没有卡。FIFO 连续读写都停在寄存器 `0x09`。
+
+```python
+RFID_ADDR = 0x28
+
+def rfid_write_reg(reg, value):
+    ret = mc.set_i2c_data(RFID_ADDR, reg, [value])
+    if ret != 1:
+        raise RuntimeError("RFID write 0x{:02X} failed: {}".format(reg, ret))
+
+def rfid_read_reg(reg):
+    data = mc.get_i2c_data(RFID_ADDR, reg, 1)
+    if not isinstance(data, list) or len(data) != 1:
+        raise RuntimeError("RFID read 0x{:02X} failed: {}".format(reg, data))
+    return data[0]
+
+def rfid_poll_irq():
+    irq = 0
+    for _ in range(100):
+        irq = rfid_read_reg(0x04)
+        if (irq & 0x01) != 0:
+            return False, irq
+        if (irq & 0x30) != 0:
+            return True, irq
+        time.sleep(0.01)
+    return False, irq
+
+def rfid_transceive(fifo, bits):
+    rfid_write_reg(0x01, 0x00)
+    rfid_write_reg(0x04, 0x7F)
+    rfid_read_reg(0x0A)
+    rfid_write_reg(0x0A, 0x80)
+    ret = mc.set_i2c_data(RFID_ADDR, 0x09, fifo)
+    if ret != 1:
+        raise RuntimeError("RFID FIFO write failed: {}".format(ret))
+    rfid_write_reg(0x0D, bits & 0x07)
+    rfid_write_reg(0x01, 0x0C)
+    rfid_write_reg(0x0D, (bits & 0x07) | 0x80)
+    return rfid_poll_irq()
+
+def rfid_init():
+    rfid_write_reg(0x01, 0x0F)
+    time.sleep(0.05)
+    cmd = 0
+    for _ in range(100):
+        cmd = rfid_read_reg(0x01)
+        if (cmd & 0x10) == 0:
+            break
+        time.sleep(0.01)
+    else:
+        raise RuntimeError("RFID reset timeout: {}".format(cmd))
+
+    rfid_write_reg(0x2A, 0x80)
+    rfid_write_reg(0x2B, 0xA9)
+    rfid_write_reg(0x2C, 0x03)
+    rfid_write_reg(0x2D, 0xE8)
+    rfid_write_reg(0x15, 0x40)
+    rfid_write_reg(0x11, 0x3D)
+    tx = rfid_read_reg(0x14)
+    rfid_write_reg(0x14, (tx | 0x03) & 0xFF)
+    coll = rfid_read_reg(0x0E)
+    rfid_write_reg(0x0E, coll | 0x80)
+
+version = mc.get_i2c_data(RFID_ADDR, 0x37, 1)
+if not isinstance(version, list) or version != [0x15]:
+    print("失败", version)
+else:
+    rfid_init()
+    wupa_ok, _ = rfid_transceive([0x52], 7)
+    if not wupa_ok:
+        reqa_ok, _ = rfid_transceive([0x26], 7)
+        if not reqa_ok:
+            print("没有卡")
+            raise SystemExit(0)
+
+    anticoll_ok, _ = rfid_transceive([0x93, 0x20], 0)
+    if not anticoll_ok:
+        print("防冲突失败")
+        raise SystemExit(0)
+
+    uid = mc.get_i2c_data(RFID_ADDR, 0x09, 5)
+    if isinstance(uid, list) and len(uid) == 5:
+        bcc_ok = uid[4] == (uid[0] ^ uid[1] ^ uid[2] ^ uid[3])
+        print("".join("{:02X}".format(byte) for byte in uid[:4]), "OK" if bcc_ok else "BCC错")
+    else:
+        print("失败", uid)
+```
+
+##### ENV-IV
+
+ENV-IV 测温度、湿度和气压。
+
+- SHT40，地址 `0x44`：温度、湿度
+- BMP280，地址 `0x76`：气压，也会给出一路温度
+
+最终温度和湿度取 SHT40，气压取 BMP280。两路温度可能相差零点几度，这是两颗芯片各自的读数。
+
+SHT40 没有寄存器地址。必须先写 `0xFD`，等约 `10 ms`，再读 6 字节。直接空读会超时。6 字节依次为温度高字节、温度低字节、温度 CRC、湿度高字节、湿度低字节、湿度 CRC。CRC 初值 `0xFF`，多项式 `0x31`。
+
+BMP280 芯片 ID 寄存器 `0xD0` 期望 `[88]`，即 `0x58`。先读 `0x88` 起的 12 组校准系数，再写强制测量 `0xF4=0xB6`，等约 `100 ms` 后读温度和气压原始值。在这套主机轮询里，不用正常模式 `0xB7` 去等 measuring 位清零。
+
+```python
+SHT40_ADDR = 0x44
+BMP280_ADDR = 0x76
+
+def sht40_crc(raw_word):
+    crc = 0xFF
+    for byte in ((raw_word >> 8) & 0xFF, raw_word & 0xFF):
+        crc ^= byte
+        for _ in range(8):
+            if crc & 0x80:
+                crc = ((crc << 1) ^ 0x31) & 0xFF
+            else:
+                crc = (crc << 1) & 0xFF
+    return crc
+
+def read_sht40():
+    write_ret = mc.set_i2c_data(SHT40_ADDR, 0xFFFF, [0xFD])
+    if write_ret != 1:
+        print("失败", write_ret)
+        return None
+    time.sleep(0.01)
+    raw = mc.get_i2c_data(SHT40_ADDR, 0xFFFF, 6)
+    if not isinstance(raw, list) or len(raw) != 6:
+        print("失败", raw)
+        return None
+
+    raw_temp = (raw[0] << 8) | raw[1]
+    raw_hum = (raw[3] << 8) | raw[4]
+    temp_c = -45.0 + 175.0 * raw_temp / 65535.0
+    humidity = -6.0 + 125.0 * raw_hum / 65535.0
+    if humidity < 0:
+        humidity = 0.0
+    if humidity > 100:
+        humidity = 100.0
+    crc_ok = sht40_crc(raw_temp) == raw[2] and sht40_crc(raw_hum) == raw[5]
+    if not crc_ok:
+        print("失败", "SHT40 CRC 错")
+        return None
+    return temp_c, humidity
+
+def read_bmp280():
+    chip_id = mc.get_i2c_data(BMP280_ADDR, 0xD0, 1)
+    if not isinstance(chip_id, list) or chip_id != [0x58]:
+        print("失败", chip_id)
+        return None
+
+    calib = []
+    for index in range(12):
+        pair = mc.get_i2c_data(BMP280_ADDR, 0x88 + index * 2, 2)
+        if not isinstance(pair, list) or len(pair) != 2:
+            print("失败", pair)
+            return None
+        value = pair[0] | (pair[1] << 8)
+        if index != 0 and index != 3 and value >= 0x8000:
+            value -= 0x10000
+        calib.append(value)
+
+    if mc.set_i2c_data(BMP280_ADDR, 0xF5, [0x00]) != 1 or mc.set_i2c_data(BMP280_ADDR, 0xF4, [0xB6]) != 1:
+        print("失败", "BMP280 配置失败")
+        return None
+    time.sleep(0.1)
+
+    temp_raw = mc.get_i2c_data(BMP280_ADDR, 0xFA, 3)
+    press_raw = mc.get_i2c_data(BMP280_ADDR, 0xF7, 3)
+    if not isinstance(temp_raw, list) or len(temp_raw) != 3 or not isinstance(press_raw, list) or len(press_raw) != 3:
+        print("失败", temp_raw, press_raw)
+        return None
+
+    adc_temp = ((temp_raw[0] << 16) | (temp_raw[1] << 8) | temp_raw[2]) >> 4
+    adc_press = ((press_raw[0] << 16) | (press_raw[1] << 8) | press_raw[2]) >> 4
+    var1 = ((((adc_temp >> 3) - (calib[0] << 1)) * calib[1]) >> 11)
+    var2 = (((((adc_temp >> 4) - calib[0]) * ((adc_temp >> 4) - calib[0])) >> 12) * calib[2]) >> 14
+    t_fine = var1 + var2
+    temp_c = ((t_fine * 5 + 128) >> 8) / 100.0
+
+    pressure_pa = 0.0
+    p1 = t_fine - 128000
+    p2 = p1 * p1 * calib[8]
+    p2 = p2 + ((p1 * calib[7]) << 17)
+    p2 = p2 + (calib[6] << 35)
+    p1 = ((p1 * p1 * calib[5]) >> 8) + ((p1 * calib[4]) << 12)
+    p1 = (((1 << 47) + p1) * calib[3]) >> 33
+    if p1 != 0:
+        pressure = 1048576 - adc_press
+        pressure = (((pressure << 31) - p2) * 3125) // p1
+        pa = (calib[11] * (pressure >> 13) * (pressure >> 13)) >> 25
+        pb = (calib[10] * pressure) >> 19
+        pressure = ((pressure + pa + pb) >> 8) + (calib[9] << 4)
+        pressure_pa = pressure / 256.0
+    return temp_c, pressure_pa / 100.0
+
+sht40_result = read_sht40()
+bmp280_result = read_bmp280()
+if sht40_result is not None and bmp280_result is not None:
+    temperature_c, humidity = sht40_result
+    _, pressure_hpa = bmp280_result
+    print("温度 {:.2f} °C".format(temperature_c))
+    print("湿度 {:.2f} %RH".format(humidity))
+    print("气压 {:.2f} hPa".format(pressure_hpa))
+else:
+    print("失败", "ENV-IV 读取不完整")
+```
+
+##### 1-to-3 HUB
+
+HUB 是无源拓展坞，把底座 4-pin 口扩成 3 路。它没有芯片，也没有 I2C 地址，读不到“HUB 数据”。三路在电路上直接并联，插上的传感器仍按原地址访问。
+
+已验证组合：HUB 上同时接 RFID2 和 ENV-IV。可同时读到 RFID2 版本 `[21]`，以及 ENV-IV 的温度、湿度、气压。能一起挂上的模块必须地址不同，例如 Joystick2 `0x63`、Ultrasonic `0x57`、RFID2 `0x28`、ENV-IV 的 `0x44` 和 `0x76`。
+
+```python
+RFID_ADDR = 0x28
+SHT40_ADDR = 0x44
+BMP280_ADDR = 0x76
+
+rfid_version = mc.get_i2c_data(RFID_ADDR, 0x37, 1)
+if not isinstance(rfid_version, list) or rfid_version != [0x15]:
+    print("失败", rfid_version)
+else:
+    print("RFID2", rfid_version)
+
+write_ret = mc.set_i2c_data(SHT40_ADDR, 0xFFFF, [0xFD])
+if write_ret != 1:
+    print("失败", write_ret)
+else:
+    time.sleep(0.01)
+    sht40_raw = mc.get_i2c_data(SHT40_ADDR, 0xFFFF, 6)
+    if isinstance(sht40_raw, list) and len(sht40_raw) == 6:
+        print("SHT40", sht40_raw)
+    else:
+        print("失败", sht40_raw)
+
+bmp_id = mc.get_i2c_data(BMP280_ADDR, 0xD0, 1)
+if isinstance(bmp_id, list) and bmp_id == [0x58]:
+    print("BMP280", bmp_id)
+else:
+    print("失败", bmp_id)
+```
+
+完整温湿度、气压换算仍按上面的 ENV-IV 示例。HUB 只负责把多路接到同一条总线上。
+
+##### 实测时需要区分的失败
+
+| 现象 | 含义 |
+|---|---|
+| 读返回 `1` / `2` / `3` / `-1` | 总线无从机、超时、参数非法或无回包 |
+| 超声波启动后立刻读失败 | 没等够 `100~120 ms` |
+| ToF `status != 11`，距离 `8190` / `8191` | 本次测距无效，模块仍在线 |
+| RFID 版本能读到，寻卡失败 | 模块在线，当前没有卡或卡距太远 |
+| SHT40 直接空读超时 | 还没写测量命令 `0xFD` |
+| 写接口返回 `1` | 可能是写成功，也可能是无从机，需要再读确认 |
+
+### 12. WLAN 设置
 
 #### `set_ssid_pwd(account, password)`
 
@@ -693,14 +1189,14 @@ mc.send_angle(1, 40, 20)
 - **参数:**
   - `port` (`int`) 服务器的新连接端口
 
-### 12. TOF
+### 13. TOF
 
 #### `get_tof_distance()`
 
 - **功能:** 获取检测到的距离(需要外部距离检测器)
 - **返回值:** 检测到的距离值，单位为mm。
 
-### 13. 通信模式
+### 14. 通信模式
 
 #### `set_transponder_mode(mode)`
 
@@ -715,7 +1211,7 @@ mc.send_angle(1, 40, 20)
    - `1`: 打开透传，检测所有数据
    - `0`: 关闭透传
 
-### 14. 坐标变换
+### 15. 坐标变换
 
 #### `set_tool_reference(coords)`
 
@@ -777,7 +1273,7 @@ mc.send_angle(1, 40, 20)
   - `1` - 工具
 
 
-### 15. 树莓派 -- GPIO
+### 16. 树莓派 -- GPIO
 
 #### `gpio_init()`
 
@@ -792,7 +1288,7 @@ mc.send_angle(1, 40, 20)
   - `pin` (`int`) 引脚编号
   - `v` (`int`):0 -设置为低电平 1 -设置为高电平
 
-### 16. utils（模块）
+### 17. utils（模块）
 
 该模块支持一些帮助方法，使用之前在文件开头输入代码导入模块：
 

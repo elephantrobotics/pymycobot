@@ -1413,6 +1413,35 @@ def calibration_parameters(**kwargs):
                     raise MechArmDataException(
                         "The value supported by parameter {} is in {}, but the received value is {}".format(
                             parameter, pin_no, value))
+            elif parameter == "i2c_addr":
+                check_value_type(parameter, value_type, MechArmDataException, int)
+                if not 0x00 <= value <= 0x7D:
+                    raise MechArmDataException(
+                        "The value supported by parameter {} is in 0x00 ~ 0x7D, but the received value is {}".format(
+                            parameter, value))
+            elif parameter == "i2c_reg":
+                check_value_type(parameter, value_type, MechArmDataException, int)
+                if not 0x0000 <= value <= 0xFFFF:
+                    raise MechArmDataException(
+                        "The value supported by parameter {} is in 0x0000 ~ 0xFFFF, but the received value is {}".format(
+                            parameter, value))
+            elif parameter == "i2c_len":
+                check_value_type(parameter, value_type, MechArmDataException, int)
+                if not 1 <= value <= 20:
+                    raise MechArmDataException(
+                        "The value supported by parameter {} is in 1 ~ 20, but the received value is {}".format(
+                            parameter, value))
+            elif parameter == "i2c_data":
+                check_value_type(parameter, value_type, MechArmDataException, list)
+                if not 1 <= len(value) <= 20:
+                    raise MechArmDataException(
+                        "The length of parameter {} should be 1 ~ 20, but the received length is {}".format(
+                            parameter, len(value)))
+                for data_byte in value:
+                    if not isinstance(data_byte, int) or not 0 <= data_byte <= 255:
+                        raise MechArmDataException(
+                            "The value supported by parameter {} is in 0 ~ 255, but the received value is {}".format(
+                                parameter, data_byte))
             else:
                 public_check(parameter_list, kwargs, robot_limit, class_name, MechArmDataException)
     elif class_name in ["MyArm", "MyArmSocket"]:

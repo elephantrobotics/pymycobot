@@ -11,7 +11,7 @@ import threading
 
 from pymycobot.log import setup_logging
 from pymycobot.generate import CommandGenerator
-from pymycobot.common import ProtocolCode, write, read, parse_basic_io_reply
+from pymycobot.common import ProtocolCode, write, read, parse_basic_io_reply, parse_i2c_reply
 from pymycobot.error import calibration_parameters
 
 
@@ -64,6 +64,8 @@ class MechArmSocket(CommandGenerator):
         # Basic
             set_transponder_mode()
             get_transponder_mode()
+            get_i2c_data()
+            set_i2c_data()
             Other at parent class: `CommandGenerator`.
 
         # Servo state value
@@ -136,6 +138,12 @@ class MechArmSocket(CommandGenerator):
         if genre == ProtocolCode.SET_SSID_PWD or genre == ProtocolCode.GET_SSID_PWD:
             self._write(self._flatten(real_command), "socket")
             data = self._read(genre, method='socket')
+        elif genre == ProtocolCode.BASIC_I2C_TRANSACT:
+            # Protocol requires a 300 ms host wait and no retry on timeout.
+            self._write(self._flatten(real_command), "socket")
+            data = self._read(genre, method='socket', timeout=0.3)
+            if not data or len(data) < 4 or data[3] != genre:
+                return -1
         else:
             try_count = 0
             while try_count < 3:
@@ -155,6 +163,8 @@ class MechArmSocket(CommandGenerator):
             ProtocolCode.GET_BASIC_IO_MODE,
         ):
             return parse_basic_io_reply(real_command, data, genre)
+        if genre == ProtocolCode.BASIC_I2C_TRANSACT:
+            return parse_i2c_reply(real_command, data)
         res = self._process_received(data, genre)
         if res is None:
             return -1
@@ -838,6 +848,59 @@ class MechArmSocket(CommandGenerator):
         """
         self.calibration_parameters(class_name=self.__class__.__name__, pin_no_basic_io_mode=pin_no)
         return self._mesg(ProtocolCode.GET_BASIC_IO_MODE, pin_no, has_reply=True)
+
+    def get_i2c_data(self, addr, reg, n):
+        """Read bytes from a base I2C device.
+
+        Args:
+            addr: 7-bit I2C address, 0x00 ~ 0x7D.
+            reg: register address. 0xFFFF means no register write.
+            n: number of bytes to read, 1 ~ 20.
+        """
+        self.calibration_parameters(
+            class_name=self.__class__.__name__,
+            i2c_addr=addr,
+            i2c_reg=reg,
+            i2c_len=n,
+        )
+        reg_high = (reg >> 8) & 0xFF
+        reg_low = reg & 0xFF
+        return self._mesg(
+            ProtocolCode.BASIC_I2C_TRANSACT,
+            0x00,
+            addr,
+            reg_high,
+            reg_low,
+            n,
+            has_reply=True,
+        )
+
+    def set_i2c_data(self, addr, reg, data):
+        """Write bytes to a base I2C device.
+
+        Args:
+            addr: 7-bit I2C address, 0x00 ~ 0x7D.
+            reg: register address. 0xFFFF means no register write.
+            data: byte list, length 1 ~ 20.
+        """
+        self.calibration_parameters(
+            class_name=self.__class__.__name__,
+            i2c_addr=addr,
+            i2c_reg=reg,
+            i2c_data=data,
+        )
+        reg_high = (reg >> 8) & 0xFF
+        reg_low = reg & 0xFF
+        return self._mesg(
+            ProtocolCode.BASIC_I2C_TRANSACT,
+            0x01,
+            addr,
+            reg_high,
+            reg_low,
+            len(data),
+            *data,
+            has_reply=True,
+        )
 
     # Other
     def wait(self, t):
