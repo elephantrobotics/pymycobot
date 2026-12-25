@@ -352,6 +352,7 @@ class ProtocolCode(object):
     GET_BASIC_VERSION = 0xC1
     SET_COMMUNICATE_MODE = 0xC2
     GET_COMMUNICATE_MODE = 0xC3
+    BASIC_I2C_TRANSACT = 0xC4
     GET_BASIC_MODIFY_VERSION = 0xC5
 
     # Coordinate transformation
@@ -1195,6 +1196,40 @@ def parse_basic_io_reply(real_command, data, genre):
         if reply_value != real_command[5]:
             return -1
     return [reply_pin, reply_value]
+
+
+def parse_i2c_reply(real_command, data):
+    """Parse C4 I2C replies into data list, 1, protocol error code, or -1."""
+    if not data or len(data) < 6:
+        return -1
+    if (
+        data[0] != ProtocolCode.HEADER
+        or data[1] != ProtocolCode.HEADER
+        or data[2] != len(data) - 3
+        or data[3] != ProtocolCode.BASIC_I2C_TRANSACT
+        or data[-1] != ProtocolCode.FOOTER
+    ):
+        return -1
+
+    status = data[4]
+    if status == 0x00:
+        if len(data) != 7 or data[5] not in (0x01, 0x02, 0x03):
+            return -1
+        return data[5]
+    if status != 0x01:
+        return -1
+
+    request_rw = real_command[4]
+    if request_rw == 0x01:
+        if len(data) != 6:
+            return -1
+        return 1
+
+    request_len = real_command[8]
+    payload = list(data[5:-1])
+    if len(payload) != request_len:
+        return -1
+    return payload
 
 
 def write(self, command, method=None):

@@ -4,6 +4,20 @@
 
 ## 未发布
 
+### 2026-12-25
+
+#### 新增
+
+- MyCobot 280 M5 串口和 Socket 新增底座通用 I2C 接口 `get_i2c_data()`、`set_i2c_data()`，协议命令为 `0xC4`。
+- 读成功返回 `list`，写成功返回 `1`；失败返回协议错误码 `1/2/3`，无回包返回 `-1`。
+- `reg=0xFFFF` 表示不写寄存器。该接口主机等待 300 ms，超时不重发。
+- 已将实机验证过的底座 I2C 传感器读法合并进 MyCobot 280 中英文 API 文档第 12 节。
+
+#### 验证
+
+- `tests/mycobot280_i2c_test.py` 和 `tests/mycobot280socket_i2c_test.py` 覆盖读写成功、无寄存器访问、16 位寄存器、协议错误码、无回包不重试和非法参数。
+- 底座 I2C 已实机验证 Ultrasonic-I2C、Joystick2、ToF Ranging Unit、RFID2、ENV-IV 和 1-to-3 HUB。
+
 ### 2026-12-24
 
 #### 新增

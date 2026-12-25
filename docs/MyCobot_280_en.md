@@ -906,7 +906,503 @@ For serial `MyCobot280` and `MyCobot280Socket`, A0-A3 succeed with `[pin_no, val
   - Success: `[pin_no, pin_mode]`, where `pin_mode` is `0` for input and `1` for output
   - Failure: `-1`
 
-### 12. WLAN Setting
+### 12. Base general I2C
+
+These APIs apply only to the 280 M5, and are available on serial `MyCobot280` and `MyCobot280Socket`. SDA=`GPIO21`, SCL=`GPIO22`. Power-on default remains TOF. Calling `C4`, `C0`, or GPIO commands for pins 21/22 occupies this pair. The host waits `300 ms` and does not retry on timeout.
+
+#### `get_i2c_data(addr, reg, n)`
+
+- **function:** Read data from a base I2C device.
+- **Parameters:**
+  - `addr` (`int`): 7-bit address, `0x00 ~ 0x7D`
+  - `reg` (`int`): register address. `0xFFFF` means no register write. `reg <= 0xFF` uses an 8-bit register, otherwise a 16-bit register
+  - `n` (`int`): number of bytes to read, `1 ~ 20`
+- **Return value:**
+  - Success: `list`, for example `[0x12, 0x34]`
+  - Failure: `1` no slave ACK, `2` timeout, `3` invalid parameter
+  - No reply: `-1`
+
+#### `set_i2c_data(addr, reg, data)`
+
+- **function:** Write data to a base I2C device.
+- **Parameters:**
+  - `addr` (`int`): 7-bit address, `0x00 ~ 0x7D`
+  - `reg` (`int`): register address. `0xFFFF` means no register write
+  - `data` (`list`): bytes to write, length `1 ~ 20`, each item `0 ~ 255`
+- **Return value:**
+  - Success: `1`
+  - Failure: `1` no slave ACK, `2` timeout, `3` invalid parameter
+  - No reply: `-1`
+
+#### Verified base I2C modules
+
+The following records modules that have been verified on hardware with `get_i2c_data()` / `set_i2c_data()`. The generic APIs return raw bytes only. Unit conversion is done in the application.
+
+- Ultrasonic-I2C
+- Joystick2, including axes, button, and RGB LED
+- ToF Ranging Unit (VL53L0X)
+- RFID2
+- ENV-IV (SHT40 + BMP280)
+- 1-to-3 HUB
+
+Notes:
+
+- The host waits `300 ms` for each I2C transfer and does not retry on timeout. This covers only the bus reply. Sensor measurement time, such as ultrasonic ranging, SHT40 conversion, and BMP280 forced measurement, must be waited in the application.
+- `set_i2c_data()` returns `1` on success. A failed write may also return `1`, because the success value and error code `1` are currently the same. Read the device again after a write to confirm it is online.
+- `reg=0xFFFF` means this transfer has no register address.
+- Calling the generic I2C APIs occupies `GPIO21` / `GPIO22`. After testing, `get_tof_distance()` can return the bus to the onboard TOF.
+- Let only one flow occupy the bus at a time. Replace the serial port in the examples with the actual port. Socket use is the same; create a `MyCobot280Socket` instance instead.
+- The examples below assume `mc` has already been created. In real use, check that the return value is a `list` first.
+
+```python
+from pymycobot import MyCobot280
+import time
+
+mc = MyCobot280("COM3")
+```
+
+| Module | Address | Read notes | Application conversion |
+|---|---|---|---|
+| Ultrasonic-I2C | `0x57` | Write `[0x01]`, wait `100~120 ms`, then read 3 bytes | 24-bit micrometer value `/ 1000` gives mm |
+| Joystick2 | `0x63` | Read 4 bytes from `0x00`, 1 byte from `0x20`; write RGB to `0x30` | X/Y little-endian; button `0` pressed; LED bytes are `BB GG RR` |
+| ToF Ranging Unit | `0x29` | Initialize VL53L0X first, then take one ranging | Distance is in mm when `status == 11` |
+| RFID2 | `0x28` | Initialize, poll, anticollision, then read FIFO | First 4 bytes are UID, 5th byte is BCC |
+| ENV-IV SHT40 | `0x44` | Write `0xFD`, wait about `10 ms`, then read 6 bytes | Temperature °C, humidity %RH |
+| ENV-IV BMP280 | `0x76` | Read ID and calibration, forced measurement, then read | Pressure hPa; also reports its own temperature |
+| 1-to-3 HUB | none | Three ports in parallel, no address of its own | Access each sensor at its original address |
+
+Devices with the same address cannot share the HUB or the same base I2C bus. For example, ToF Ranging Unit is `0x29`, and the onboard TOF may also be `0x29`.
+
+##### Ultrasonic-I2C
+
+Address `0x57`, no register access. Write `[0x01]` to start one ranging, then wait `100~120 ms`. An immediate read fails, commonly with `1`. After reading 3 bytes, convert the 24-bit micrometer value to millimeters.
+
+```python
+write_ret = mc.set_i2c_data(0x57, 0xFFFF, [0x01])
+if write_ret != 1:
+    print("failed", write_ret)
+else:
+    time.sleep(0.12)
+    data = mc.get_i2c_data(0x57, 0xFFFF, 3)
+    if isinstance(data, list) and len(data) == 3:
+        distance_mm = ((data[0] << 16) | (data[1] << 8) | data[2]) / 1000
+        print(distance_mm)
+    else:
+        print("failed", data)
+```
+
+##### Joystick2
+
+Address `0x63`.
+
+- Register `0x00` reads 4 bytes: X and Y are 16-bit little-endian values in `0~65535`.
+- Register `0x20` reads 1 byte: `0` pressed, `1` released.
+- Register `0x30` writes RGB. Write 3 bytes in `BB GG RR` order. Red `[0, 0, 255]`, green `[0, 255, 0]`, blue `[255, 0, 0]`.
+
+```python
+xy = mc.get_i2c_data(0x63, 0x00, 4)
+btn = mc.get_i2c_data(0x63, 0x20, 1)
+if isinstance(xy, list) and len(xy) == 4:
+    x = xy[0] | (xy[1] << 8)
+    y = xy[2] | (xy[3] << 8)
+    print(x, y)
+else:
+    print("failed", xy)
+if isinstance(btn, list) and len(btn) == 1:
+    print("pressed" if btn[0] == 0 else "released")
+else:
+    print("failed", btn)
+
+rgb_bgr = [0x00, 0x00, 0xFF]  # red, BB GG RR
+write_ret = mc.set_i2c_data(0x63, 0x30, rgb_bgr)
+rgb_read = mc.get_i2c_data(0x63, 0x30, 3)
+if write_ret == 1 and rgb_read == rgb_bgr:
+    print(rgb_read)
+else:
+    print("failed", write_ret, rgb_read)
+```
+
+The visible LED color may not match the name. All zeros may not look fully off. This document records protocol write values and does not use visible color as a pass condition. After a write, read back 3 bytes and confirm they match.
+
+##### ToF Ranging Unit
+
+The chip is VL53L0X, address `0x29`. A valid distance cannot be read directly after power-on; initialization is required first. Chip ID register `0xC0` is expected to return `[238]`, that is `0xEE`. The range is about `3~200 cm`.
+
+Read 12 bytes from result register `0x14`:
+
+- `status = (raw[0] & 0x78) >> 3`
+- `distance_mm = (raw[10] << 8) | raw[11]`
+- `status == 11` means ranging is complete and valid
+- `status == 9`, or distance `8190` / `8191`, means this ranging is invalid. This is not an I2C failure. It is common when there is no valid target in view.
+
+The following initialization and single ranging flow passed on hardware.
+
+```python
+TOF_ADDR = 0x29
+
+def tof_read(reg, n):
+    data = mc.get_i2c_data(TOF_ADDR, reg, n)
+    if not isinstance(data, list) or len(data) != n:
+        raise RuntimeError("ToF read 0x{:02X} failed: {}".format(reg, data))
+    return data
+
+def tof_write(reg, payload):
+    ret = mc.set_i2c_data(TOF_ADDR, reg, payload)
+    if ret != 1:
+        raise RuntimeError("ToF write 0x{:02X} failed: {}".format(reg, ret))
+
+def tof_write_u8(reg, value):
+    tof_write(reg, [value])
+
+def tof_write_seq(seq):
+    for reg, value in seq:
+        tof_write_u8(reg, value)
+
+def tof_wait_interrupt():
+    status = tof_read(0x13, 1)[0]
+    for _ in range(100):
+        if (status & 0x07) != 0:
+            return status
+        time.sleep(0.02)
+        status = tof_read(0x13, 1)[0]
+    raise RuntimeError("ToF interrupt timeout: {}".format(status))
+
+def tof_init():
+    chip_id = tof_read(0xC0, 1)
+    if chip_id != [0xEE]:
+        raise RuntimeError("ToF chip id unexpected: {}".format(chip_id))
+    tof_write_u8(0xBF, 0x00)
+    time.sleep(0.001)
+    tof_write_u8(0xBF, 0x01)
+    time.sleep(0.001)
+    tof_write_u8(0x89, tof_read(0x89, 1)[0])
+    tof_write_seq([(0x88, 0x00), (0x80, 0x01), (0xFF, 0x01), (0x00, 0x00)])
+    tof_write_u8(0x91, tof_read(0x91, 1)[0])
+    tof_write_seq([(0x00, 0x01), (0xFF, 0x00), (0x80, 0x00)])
+    tof_write_u8(0x60, tof_read(0x60, 1)[0])
+    tof_write_seq([
+        (0xFF, 0x01), (0x00, 0x00), (0xFF, 0x00), (0x09, 0x00), (0x10, 0x00), (0x11, 0x00),
+        (0x24, 0x01), (0x25, 0xFF), (0x75, 0x00), (0xFF, 0x01), (0x4E, 0x2C), (0x48, 0x00),
+        (0x30, 0x20), (0xFF, 0x00), (0x30, 0x09), (0x54, 0x00), (0x31, 0x04), (0x32, 0x03),
+        (0x40, 0x83), (0x46, 0x25), (0x60, 0x00), (0x27, 0x00), (0x50, 0x06), (0x51, 0x00),
+        (0x52, 0x96), (0x56, 0x08), (0x57, 0x30), (0x61, 0x00), (0x62, 0x00), (0x64, 0x00),
+        (0x65, 0x00), (0x66, 0xA0), (0xFF, 0x01), (0x22, 0x32), (0x47, 0x14), (0x49, 0xFF),
+        (0x4A, 0x00), (0xFF, 0x00), (0x7A, 0x0A), (0x7B, 0x00), (0x78, 0x21), (0xFF, 0x01),
+        (0x23, 0x34), (0x42, 0x00), (0x44, 0xFF), (0x45, 0x26), (0x46, 0x05), (0x40, 0x40),
+        (0x0E, 0x06), (0x20, 0x1A), (0x43, 0x40), (0xFF, 0x00), (0x34, 0x03), (0x35, 0x44),
+        (0xFF, 0x01), (0x31, 0x04), (0x4B, 0x09), (0x4C, 0x05), (0x4D, 0x04), (0xFF, 0x00),
+        (0x44, 0x00), (0x45, 0x20), (0x47, 0x08), (0x48, 0x28), (0x67, 0x00), (0x70, 0x04),
+        (0x71, 0x01), (0x72, 0xFE), (0x76, 0x00), (0x77, 0x00), (0xFF, 0x01), (0x0D, 0x01),
+        (0xFF, 0x00), (0x80, 0x01), (0x01, 0xF8), (0xFF, 0x01), (0x8E, 0x01), (0x00, 0x01),
+        (0xFF, 0x00), (0x80, 0x00),
+    ])
+    tof_write_u8(0x0A, 0x04)
+    tof_write_u8(0x84, tof_read(0x84, 1)[0])
+    tof_write_seq([(0x0B, 0x01), (0x01, 0xE8), (0x01, 0x01), (0x00, 0x41)])
+    tof_wait_interrupt()
+    tof_write_seq([(0x0B, 0x01), (0x00, 0x00), (0x01, 0x02), (0x00, 0x01)])
+    tof_wait_interrupt()
+    tof_write_seq([(0x0B, 0x01), (0x00, 0x00), (0x01, 0xE8), (0x80, 0x01), (0xFF, 0x01), (0x00, 0x00)])
+    tof_write_u8(0x91, tof_read(0x91, 1)[0])
+    tof_write_seq([(0x00, 0x01), (0xFF, 0x00), (0x80, 0x00)])
+    tof_write(0x44, [0x00, 0x0C])
+    tof_write_seq([(0x57, 0x50), (0x56, 0x08), (0x50, 0x08)])
+    tof_write(0x51, [0x00, 0x73])
+    tof_write_seq([
+        (0x46, 0x1C), (0x48, 0x48), (0x47, 0x08), (0x32, 0x03), (0x30, 0x07),
+        (0xFF, 0x01), (0x30, 0x20), (0xFF, 0x00), (0x70, 0x06),
+    ])
+    tof_write(0x71, [0x01, 0xD3])
+    tof_write(0x04, [0x00, 0x00, 0x00, 0x21])
+
+def tof_read_distance():
+    tof_write_seq([(0x80, 0x01), (0xFF, 0x01), (0x00, 0x00)])
+    tof_write_u8(0x91, tof_read(0x91, 1)[0])
+    tof_write_seq([(0x00, 0x01), (0xFF, 0x00), (0x80, 0x00), (0x00, 0x01)])
+
+    start = tof_read(0x00, 1)[0]
+    for _ in range(100):
+        if (start & 0x01) == 0:
+            break
+        time.sleep(0.02)
+        start = tof_read(0x00, 1)[0]
+    else:
+        raise RuntimeError("ToF range start timeout: {}".format(start))
+
+    tof_wait_interrupt()
+    raw = tof_read(0x14, 12)
+    tof_write_u8(0x0B, 0x01)
+    status = (raw[0] & 0x78) >> 3
+    distance_mm = (raw[10] << 8) | raw[11]
+    return status, distance_mm, raw
+
+tof_init()
+status, distance_mm, raw = tof_read_distance()
+if status == 11:
+    print(distance_mm)
+else:
+    print("failed", status, distance_mm)
+```
+
+##### RFID2
+
+The chip is WS1850S, address `0x28`. Register access is compatible with MFRC522. Version register `0x37` is expected to return `[21]`, that is `0x15`. Do not use the old RC522 values `0x91` / `0x92` to decide whether the module is online.
+
+Card read flow: soft reset and initialize, send WUPA `0x52` first, then REQA `0x26` if that fails, then anticollision `0x93 0x20`, and finally read 5 bytes from FIFO `0x09`. The first 4 bytes are the UID, and the 5th byte is BCC. The card needs to be within about `20 mm`.
+
+If no card is present, polling fails because of a timer timeout. The version register can still return `[21]`. This means the module is online, but no card was found this time. Consecutive FIFO reads and writes stay on register `0x09`.
+
+```python
+RFID_ADDR = 0x28
+
+def rfid_write_reg(reg, value):
+    ret = mc.set_i2c_data(RFID_ADDR, reg, [value])
+    if ret != 1:
+        raise RuntimeError("RFID write 0x{:02X} failed: {}".format(reg, ret))
+
+def rfid_read_reg(reg):
+    data = mc.get_i2c_data(RFID_ADDR, reg, 1)
+    if not isinstance(data, list) or len(data) != 1:
+        raise RuntimeError("RFID read 0x{:02X} failed: {}".format(reg, data))
+    return data[0]
+
+def rfid_poll_irq():
+    irq = 0
+    for _ in range(100):
+        irq = rfid_read_reg(0x04)
+        if (irq & 0x01) != 0:
+            return False, irq
+        if (irq & 0x30) != 0:
+            return True, irq
+        time.sleep(0.01)
+    return False, irq
+
+def rfid_transceive(fifo, bits):
+    rfid_write_reg(0x01, 0x00)
+    rfid_write_reg(0x04, 0x7F)
+    rfid_read_reg(0x0A)
+    rfid_write_reg(0x0A, 0x80)
+    ret = mc.set_i2c_data(RFID_ADDR, 0x09, fifo)
+    if ret != 1:
+        raise RuntimeError("RFID FIFO write failed: {}".format(ret))
+    rfid_write_reg(0x0D, bits & 0x07)
+    rfid_write_reg(0x01, 0x0C)
+    rfid_write_reg(0x0D, (bits & 0x07) | 0x80)
+    return rfid_poll_irq()
+
+def rfid_init():
+    rfid_write_reg(0x01, 0x0F)
+    time.sleep(0.05)
+    cmd = 0
+    for _ in range(100):
+        cmd = rfid_read_reg(0x01)
+        if (cmd & 0x10) == 0:
+            break
+        time.sleep(0.01)
+    else:
+        raise RuntimeError("RFID reset timeout: {}".format(cmd))
+
+    rfid_write_reg(0x2A, 0x80)
+    rfid_write_reg(0x2B, 0xA9)
+    rfid_write_reg(0x2C, 0x03)
+    rfid_write_reg(0x2D, 0xE8)
+    rfid_write_reg(0x15, 0x40)
+    rfid_write_reg(0x11, 0x3D)
+    tx = rfid_read_reg(0x14)
+    rfid_write_reg(0x14, (tx | 0x03) & 0xFF)
+    coll = rfid_read_reg(0x0E)
+    rfid_write_reg(0x0E, coll | 0x80)
+
+version = mc.get_i2c_data(RFID_ADDR, 0x37, 1)
+if not isinstance(version, list) or version != [0x15]:
+    print("failed", version)
+else:
+    rfid_init()
+    wupa_ok, _ = rfid_transceive([0x52], 7)
+    if not wupa_ok:
+        reqa_ok, _ = rfid_transceive([0x26], 7)
+        if not reqa_ok:
+            print("no card")
+            raise SystemExit(0)
+
+    anticoll_ok, _ = rfid_transceive([0x93, 0x20], 0)
+    if not anticoll_ok:
+        print("anticollision failed")
+        raise SystemExit(0)
+
+    uid = mc.get_i2c_data(RFID_ADDR, 0x09, 5)
+    if isinstance(uid, list) and len(uid) == 5:
+        bcc_ok = uid[4] == (uid[0] ^ uid[1] ^ uid[2] ^ uid[3])
+        print("".join("{:02X}".format(byte) for byte in uid[:4]), "OK" if bcc_ok else "BCC error")
+    else:
+        print("failed", uid)
+```
+
+##### ENV-IV
+
+ENV-IV measures temperature, humidity, and pressure.
+
+- SHT40, address `0x44`: temperature and humidity
+- BMP280, address `0x76`: pressure, and also its own temperature
+
+Final temperature and humidity come from SHT40. Pressure comes from BMP280. The two temperature readings may differ by a few tenths of a degree because they come from two chips.
+
+SHT40 has no register address. Write `0xFD` first, wait about `10 ms`, then read 6 bytes. A naked read times out. The 6 bytes are temperature high byte, temperature low byte, temperature CRC, humidity high byte, humidity low byte, and humidity CRC. CRC initial value is `0xFF`, polynomial `0x31`.
+
+BMP280 chip ID register `0xD0` is expected to return `[88]`, that is `0x58`. Read the 12 calibration pairs starting at `0x88`, then write forced measurement `0xF4=0xB6`, wait about `100 ms`, and read the raw temperature and pressure. In this host polling flow, do not use normal mode `0xB7` to wait for the measuring bit to clear.
+
+```python
+SHT40_ADDR = 0x44
+BMP280_ADDR = 0x76
+
+def sht40_crc(raw_word):
+    crc = 0xFF
+    for byte in ((raw_word >> 8) & 0xFF, raw_word & 0xFF):
+        crc ^= byte
+        for _ in range(8):
+            if crc & 0x80:
+                crc = ((crc << 1) ^ 0x31) & 0xFF
+            else:
+                crc = (crc << 1) & 0xFF
+    return crc
+
+def read_sht40():
+    write_ret = mc.set_i2c_data(SHT40_ADDR, 0xFFFF, [0xFD])
+    if write_ret != 1:
+        print("failed", write_ret)
+        return None
+    time.sleep(0.01)
+    raw = mc.get_i2c_data(SHT40_ADDR, 0xFFFF, 6)
+    if not isinstance(raw, list) or len(raw) != 6:
+        print("failed", raw)
+        return None
+
+    raw_temp = (raw[0] << 8) | raw[1]
+    raw_hum = (raw[3] << 8) | raw[4]
+    temp_c = -45.0 + 175.0 * raw_temp / 65535.0
+    humidity = -6.0 + 125.0 * raw_hum / 65535.0
+    if humidity < 0:
+        humidity = 0.0
+    if humidity > 100:
+        humidity = 100.0
+    crc_ok = sht40_crc(raw_temp) == raw[2] and sht40_crc(raw_hum) == raw[5]
+    if not crc_ok:
+        print("failed", "SHT40 CRC error")
+        return None
+    return temp_c, humidity
+
+def read_bmp280():
+    chip_id = mc.get_i2c_data(BMP280_ADDR, 0xD0, 1)
+    if not isinstance(chip_id, list) or chip_id != [0x58]:
+        print("failed", chip_id)
+        return None
+
+    calib = []
+    for index in range(12):
+        pair = mc.get_i2c_data(BMP280_ADDR, 0x88 + index * 2, 2)
+        if not isinstance(pair, list) or len(pair) != 2:
+            print("failed", pair)
+            return None
+        value = pair[0] | (pair[1] << 8)
+        if index != 0 and index != 3 and value >= 0x8000:
+            value -= 0x10000
+        calib.append(value)
+
+    if mc.set_i2c_data(BMP280_ADDR, 0xF5, [0x00]) != 1 or mc.set_i2c_data(BMP280_ADDR, 0xF4, [0xB6]) != 1:
+        print("failed", "BMP280 config failed")
+        return None
+    time.sleep(0.1)
+
+    temp_raw = mc.get_i2c_data(BMP280_ADDR, 0xFA, 3)
+    press_raw = mc.get_i2c_data(BMP280_ADDR, 0xF7, 3)
+    if not isinstance(temp_raw, list) or len(temp_raw) != 3 or not isinstance(press_raw, list) or len(press_raw) != 3:
+        print("failed", temp_raw, press_raw)
+        return None
+
+    adc_temp = ((temp_raw[0] << 16) | (temp_raw[1] << 8) | temp_raw[2]) >> 4
+    adc_press = ((press_raw[0] << 16) | (press_raw[1] << 8) | press_raw[2]) >> 4
+    var1 = ((((adc_temp >> 3) - (calib[0] << 1)) * calib[1]) >> 11)
+    var2 = (((((adc_temp >> 4) - calib[0]) * ((adc_temp >> 4) - calib[0])) >> 12) * calib[2]) >> 14
+    t_fine = var1 + var2
+    temp_c = ((t_fine * 5 + 128) >> 8) / 100.0
+
+    pressure_pa = 0.0
+    p1 = t_fine - 128000
+    p2 = p1 * p1 * calib[8]
+    p2 = p2 + ((p1 * calib[7]) << 17)
+    p2 = p2 + (calib[6] << 35)
+    p1 = ((p1 * p1 * calib[5]) >> 8) + ((p1 * calib[4]) << 12)
+    p1 = (((1 << 47) + p1) * calib[3]) >> 33
+    if p1 != 0:
+        pressure = 1048576 - adc_press
+        pressure = (((pressure << 31) - p2) * 3125) // p1
+        pa = (calib[11] * (pressure >> 13) * (pressure >> 13)) >> 25
+        pb = (calib[10] * pressure) >> 19
+        pressure = ((pressure + pa + pb) >> 8) + (calib[9] << 4)
+        pressure_pa = pressure / 256.0
+    return temp_c, pressure_pa / 100.0
+
+sht40_result = read_sht40()
+bmp280_result = read_bmp280()
+if sht40_result is not None and bmp280_result is not None:
+    temperature_c, humidity = sht40_result
+    _, pressure_hpa = bmp280_result
+    print("temperature {:.2f} C".format(temperature_c))
+    print("humidity {:.2f} %RH".format(humidity))
+    print("pressure {:.2f} hPa".format(pressure_hpa))
+else:
+    print("failed", "ENV-IV read incomplete")
+```
+
+##### 1-to-3 HUB
+
+The HUB is a passive dock that expands the base 4-pin port into 3 ports. It has no chip and no I2C address, so there is no "HUB data" to read. The three ports are wired in parallel. Plugged-in sensors are still accessed at their original addresses.
+
+Verified combination: RFID2 and ENV-IV on the HUB at the same time. RFID2 version `[21]` and ENV-IV temperature, humidity, and pressure can be read together. Modules that share the bus must have different addresses, for example Joystick2 `0x63`, Ultrasonic `0x57`, RFID2 `0x28`, and ENV-IV `0x44` plus `0x76`.
+
+```python
+RFID_ADDR = 0x28
+SHT40_ADDR = 0x44
+BMP280_ADDR = 0x76
+
+rfid_version = mc.get_i2c_data(RFID_ADDR, 0x37, 1)
+if not isinstance(rfid_version, list) or rfid_version != [0x15]:
+    print("failed", rfid_version)
+else:
+    print("RFID2", rfid_version)
+
+write_ret = mc.set_i2c_data(SHT40_ADDR, 0xFFFF, [0xFD])
+if write_ret != 1:
+    print("failed", write_ret)
+else:
+    time.sleep(0.01)
+    sht40_raw = mc.get_i2c_data(SHT40_ADDR, 0xFFFF, 6)
+    if isinstance(sht40_raw, list) and len(sht40_raw) == 6:
+        print("SHT40", sht40_raw)
+    else:
+        print("failed", sht40_raw)
+
+bmp_id = mc.get_i2c_data(BMP280_ADDR, 0xD0, 1)
+if isinstance(bmp_id, list) and bmp_id == [0x58]:
+    print("BMP280", bmp_id)
+else:
+    print("failed", bmp_id)
+```
+
+Full temperature, humidity, and pressure conversion still follows the ENV-IV example above. The HUB only puts multiple ports on the same bus.
+
+##### Failures to distinguish during testing
+
+| Symptom | Meaning |
+|---|---|
+| Read returns `1` / `2` / `3` / `-1` | No slave, timeout, invalid parameter, or no reply |
+| Ultrasonic read fails immediately after start | Did not wait `100~120 ms` |
+| ToF `status != 11`, distance `8190` / `8191` | This ranging is invalid; the module is still online |
+| RFID version can be read, polling fails | Module is online; no card, or the card is too far |
+| Naked SHT40 read times out | Measurement command `0xFD` has not been written |
+| Write API returns `1` | May be write success or no slave; read again to confirm |
+
+### 13. WLAN Setting
 
 #### `set_ssid_pwd(account, password)`
 
@@ -930,14 +1426,14 @@ For serial `MyCobot280` and `MyCobot280Socket`, A0-A3 succeed with `[pin_no, val
 - **Return value:**
    - `1`: complete
 
-### 13. TOF
+### 14. TOF
 
 #### `get_tof_distance()`
 
 - **function:** Get the detected distance (Requires external distance detector)
 - **Return value:** (int) The unit is mm.
 
-### 14. Communication mode
+### 15. Communication mode
 
 #### `set_transponder_mode(mode)`
 
@@ -955,7 +1451,7 @@ For serial `MyCobot280` and `MyCobot280Socket`, A0-A3 succeed with `[pin_no, val
    - `1`: Open transparent 
    - `0`: Turn off transparent transmission
 
-### 15. Cartesian space coordinate parameter setting
+### 16. Cartesian space coordinate parameter setting
 
 #### `set_tool_reference(coords)`
 
@@ -1046,7 +1542,7 @@ For serial `MyCobot280` and `MyCobot280Socket`, A0-A3 succeed with `[pin_no, val
   - `1` - tool
 
 
-### 16. Raspberry pi -- GPIO
+### 17. Raspberry pi -- GPIO
 
 #### `gpio_init()`
 
@@ -1065,7 +1561,7 @@ For serial `MyCobot280` and `MyCobot280Socket`, A0-A3 succeed with `[pin_no, val
 - **Return value:**
    - `1`: complete
 
-### 17. utils (module)
+### 18. utils (module)
 
 This module supports some helper methods. Use the code entered at the beginning of the file to import the module:
 
