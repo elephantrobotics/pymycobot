@@ -1,126 +1,179 @@
 # myAgv
 
-<details>
-<summary>Catalogue:</summary>
+For myAGV Pi 2023 and myAGV JN 2023. In the example, `agv` is a connected `MyAgv` instance.
 
-- [myAgv](#myagv)
-  - [set\_led(mode, R, G, B)](#set_ledmode-r-g-b)
-  - [get\_firmware\_version](#get_firmware_version)
-  - [get\_motors\_current](#get_motors_current)
-  - [get\_battery\_info](#get_battery_info)
-  - [go\_ahead(go\_speed)](#go_aheadgo_speed)
-  - [retreat(back\_speed)](#retreatback_speed)
-  - [pan\_left(pan\_left\_speed)](#pan_leftpan_left_speed)
-  - [pan\_right(pan\_right\_speed)](#pan_rightpan_right_speed)
-  - [clockwise\_rotation(rotate\_right\_speed)](#clockwise_rotationrotate_right_speed)
-  - [counterclockwise\_rotation(rotate\_left\_speed)](#counterclockwise_rotationrotate_left_speed)
-  - [stop()](#stop)
-  - [restore()](#restore)
+<details>
+<summary>API index</summary>
+
+- [`set_led(mode, r, g, b)`](#set_ledmode-r-g-b)
+- [`set_led_mode(mode)`](#set_led_modemode)
+- [`get_firmware_version()`](#get_firmware_version)
+- [`set_gyro_state(state=1)`](#set_gyro_statestate1)
+- [`get_gyro_state()`](#get_gyro_state)
+- [`set_auto_report_state(state)`](#set_auto_report_statestate)
+- [`get_auto_report_state()`](#get_auto_report_state)
+- [`get_mcu_info()`](#get_mcu_info)
+- [`go_ahead(speed, timeout=5)`](#go_aheadspeed-timeout5)
+- [`retreat(speed, timeout=5)`](#retreatspeed-timeout5)
+- [`pan_left(speed, timeout=5)`](#pan_leftspeed-timeout5)
+- [`pan_right(speed, timeout=5)`](#pan_rightspeed-timeout5)
+- [`clockwise_rotation(speed, timeout=5)`](#clockwise_rotationspeed-timeout5)
+- [`counterclockwise_rotation(speed, timeout=5)`](#counterclockwise_rotationspeed-timeout5)
+- [`stop()`](#stop)
+- [`restore()`](#restore)
 
 </details>
 
-## set_led(mode, R, G, B)
+## set_led(mode, r, g, b)
 
-Set up LED lights
+Set the LED color and blink pattern. Call `set_led_mode(1)` first to display a custom color.
 
-- **Parameters**
+- `mode` (`int`) selects steady light (`1`) or blinking (`2`).
+- `r`, `g` and `b` are the red, green and blue intensities. Each is an integer from 0 to 255.
 
-  - **mode** – 1 - Set LED light color. 2 - Set the LED light to blink.
+- **Returns** `None`. The method sends the command without waiting for a reply.
 
-  - **R** – (int) 0 ~ 255
+## set_led_mode(mode)
 
-  - **G** – (int) 0 ~ 255
+Select the LED display mode. Set `mode` (`int`) to `0` for battery level (default) or `1` for custom colors. The setting resets to the default after power loss.
 
-  - **B** – (int) 0 ~ 255
+- **Returns** `None`. The method sends the command without waiting for a reply.
 
-## get_firmware_version
+## get_firmware_version()
 
-Get firmware version number
+Read the firmware version.
 
-## get_motors_current
+- **Returns** Firmware version (`float`), e.g. `1.2` for a raw value of `12`. Returns `None` if no valid data is received.
 
-Get the total current of the motor
+## set_gyro_state(state=1)
 
-## get_battery_info
+Set `state` (`int`) to `1` to enable gyroscope calibration (default) or `0` to disable it. The setting persists after power loss.
 
-Read battery information
+- **Returns** `None`. The method sends the command without waiting for a reply.
 
-- **Return**
-  list : [battery_data, battery_1_voltage, battery_2_voltage].
-  `battery_data`:A string of length 6, represented from left to right: bit5, bit4, bit3, bit2, bit1, bit0.
-  bit5 : Battery 2 is inserted into the interface 1 means inserted, 0 is not inserted.
-  bit4 : Battery 1 is inserted into the interface, 1 means inserted, 0 is not inserted.
-  bit3 : The adapter is plugged into the interface 1 means plugged in, 0 not plugged in.
-  bit2 : The charging pile is inserted into the interface, 1 means plugged in, 0 is not plugged in.
-  bit1 : Battery 2 charging light 0 means off, 1 means on.
-  bit0 : Battery 1 charging light, 0 means off, 1 means on.
-  `battery_1_voltage` : Battery 1 voltage in volts.
-  `battery_2_voltage` : Battery 2 voltage in volts.
+## get_gyro_state()
 
-<!-- ## move_control(direction_1, direction_2, direction_3)
+Check whether gyroscope calibration is enabled.
 
-Control the car to rotate forward, backward, left, right and forward/counterclockwise.
+- **Returns** `1` if enabled or `0` if disabled. Returns `None` if no valid data is received.
 
-- **Parameters**
+## set_auto_report_state(state)
 
-  - **direction_1** – (int) Control forward or backward: 0 ~ 127 is backward, 129 ~ 255 is forward, 128 is stop.
+Set `state` (`int`) to `1` to enable automatic MCU reports or `0` to disable them. Firmware V1.2 disables reporting by default.
 
-  - **direction_2** – (int) control left and right movement: 0 ~ 127 is right, 129 ~ 255 is left, 128 is stop.
+- **Returns** `None`. The method sends the command without waiting for a reply.
 
-  - **direction_3** – (int) control rotation: 0 ~ 127 is clockwise, 129 ~ 255 is counterclockwise, 128 is stop. -->
+## get_auto_report_state()
 
-## go_ahead(go_speed)
+Check whether the MCU sends reports automatically.
 
-Control the car to move forward
+- **Returns** `1` if enabled or `0` if disabled. Returns `None` if no valid data is received.
 
-- **Parameters**
+## get_mcu_info()
 
-  - **go_speed** – (int) 1 ~ 127 is forward.The smaller the value, the smaller the speed
+Wait for one report from the MCU. On firmware V1.2, call `set_auto_report_state(1)` first to enable reporting.
 
-## retreat(back_speed)
+- **Returns** A 16-item list for a 29-byte V1.0 frame or a 29-item list for a 45-byte extended frame (V1.1 and later). Returns `None` if no valid data is received.
 
-Control the car back
+Indices start at 0. Only extended frames include indices 16 through 28.
 
-- **Parameters**
+| List index | Meaning |
+|---|---|
+| 0–2 | Raw forward/backward, lateral and rotational speed values |
+| 3–5 | Acceleration (ax, ay, az) |
+| 6–8 | Angular velocity (wx, wy, wz) |
+| 9 | Battery status bit string, detailed below |
+| 10–11 | Battery 1 and 2 voltages (V) |
+| 12–15 | Current readings for motors 1 through 4 |
+| 16–18 | Roll, pitch and yaw |
+| 19 | Battery status, `0` normal, `1` abnormal |
+| 20 | MPU status, `0` normal, `1` abnormal |
+| 21–24 | Stall flags for motors 1 through 4, `0` normal, `1` stalled |
+| 25–28 | Encoder 1 through 4 status, `0` normal, `1` abnormal |
 
-  - **back_speed** – (int) 1 ~ 127 is backward.The smaller the value, the smaller the speed
+> The Python library divides raw orientation angles by 1000. The protocol specifies division by 100. Verify the firmware scale before using indices 16 through 18 because the values differ by a factor of 10.
 
-## pan_left(pan_left_speed)
+The six least significant bits of `data[9]` run from bit5 to bit0, left to right. A `1` indicates the condition below. A `0` means the device is disconnected or the indicator is off.
 
-Control the car to pan to the left
+| Bit | Meaning when set to `1` |
+|---|---|
+| bit5 | Battery 2 inserted |
+| bit4 | Battery 1 inserted |
+| bit3 | Power adapter connected |
+| bit2 | Charging dock connected |
+| bit1 | Battery 2 charging indicator on |
+| bit0 | Battery 1 charging indicator on |
 
-- **Parameters**
+```python
+agv.set_auto_report_state(1)
+data = agv.get_mcu_info()
+if data is not None:
+    battery_status, voltage_1, voltage_2 = data[9:12]
+    motor_currents = data[12:16]
+```
 
-  - **pan_left_speed** – (int) 1 ~ 127.The smaller the value, the smaller the speed
+## go_ahead(speed, timeout=5)
 
-## pan_right(pan_right_speed)
+Move forward.
 
-Control the car to pan to the right
+- `speed` (`int`) ranges from 1 to 127. Higher values mean faster motion.
+- `timeout` is the motion duration in seconds (default 5). The method calls `stop()` when the duration expires.
 
-- **Parameters**
+- **Returns** `None`. The call blocks until the motion control loop ends.
 
-  - **pan_right_speed** – (int) 1 ~ 127.The smaller the value, the smaller the speed
+## retreat(speed, timeout=5)
 
-## clockwise_rotation(rotate_right_speed)
+Move backward.
 
-Control the car to rotate clockwise
+- `speed` (`int`) ranges from 1 to 127. Higher values mean faster motion.
+- `timeout` is the motion duration in seconds (default 5). The method calls `stop()` when the duration expires.
 
-- **Parameters**
+- **Returns** `None`. The call blocks until the motion control loop ends.
 
-  - **rotate_right_speed** – (int) 1 ~ 127.The smaller the value, the smaller the speed
+## pan_left(speed, timeout=5)
 
-## counterclockwise_rotation(rotate_left_speed)
+Move sideways to the left.
 
-Control the car to rotate counterclockwise
+- `speed` (`int`) ranges from 1 to 127. Higher values mean faster motion.
+- `timeout` is the motion duration in seconds (default 5). The method calls `stop()` when the duration expires.
 
-- **Parameters**
+- **Returns** `None`. The call blocks until the motion control loop ends.
 
-  - **rotate_left_speed** – (int) 1 ~ 127.The smaller the value, the smaller the speed
+## pan_right(speed, timeout=5)
+
+Move sideways to the right.
+
+- `speed` (`int`) ranges from 1 to 127. Higher values mean faster motion.
+- `timeout` is the motion duration in seconds (default 5). The method calls `stop()` when the duration expires.
+
+- **Returns** `None`. The call blocks until the motion control loop ends.
+
+## clockwise_rotation(speed, timeout=5)
+
+Rotate clockwise.
+
+- `speed` (`int`) ranges from 1 to 127. Higher values mean faster motion.
+- `timeout` is the motion duration in seconds (default 5). The method calls `stop()` when the duration expires.
+
+- **Returns** `None`. The call blocks until the motion control loop ends.
+
+## counterclockwise_rotation(speed, timeout=5)
+
+Rotate counterclockwise.
+
+- `speed` (`int`) ranges from 1 to 127. Higher values mean faster motion.
+- `timeout` is the motion duration in seconds (default 5). The method calls `stop()` when the duration expires.
+
+- **Returns** `None`. The call blocks until the motion control loop ends.
 
 ## stop()
 
-stop motion.
+Send a stop command and end the current motion control loop.
+
+- **Returns** `None`. The method sends the command without waiting for a reply.
 
 ## restore()
 
-Motor stall recovery
+Send a motor stall recovery command.
+
+- **Returns** `None`. The method sends the command without waiting for a reply.
