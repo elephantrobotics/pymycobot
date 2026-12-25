@@ -605,4 +605,4 @@ class MyPalletizerSocket(CommandGenerator, sms_sts):
         self.sock.close()
 
     def go_home(self):
-        self.send_angles([0, 0, 0], 20)
+        self.send_angles([0, 0, 0, 0], 20)
