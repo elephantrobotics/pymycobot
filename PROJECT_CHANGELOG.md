@@ -18,12 +18,14 @@
 #### 变更
 
 - `get_i2c_data()` 的读取长度参数由 `n` 改为 `data_len`。
+- 串口 `GET_SSID_PWD` 读路径补上 `_read` 调试日志，有回包和空包都会输出。
 
 #### 验证
 
 - `tests/mycobot280_i2c_test.py` 和 `tests/mycobot280socket_i2c_test.py` 覆盖读写成功、无寄存器访问、16 位寄存器、协议错误码、无回包不重试和非法参数。
 - `tests/mecharm270_i2c_test.py` 和 `tests/mecharmsocket_i2c_test.py` 覆盖 270 串口和 Socket 的同类场景。
 - 底座 I2C 已在 MyCobot 280 和 MechArm 270 上实机验证 Ultrasonic-I2C、Joystick2、ToF Ranging Unit、RFID2、ENV-IV 和 1-to-3 HUB。
+- `tests/common_read_regression_test.py` 覆盖串口 `GET_SSID_PWD` 有回包和空包时的 `_read` 日志与返回值。
 
 ### 2026-12-24
 

@@ -1372,6 +1372,7 @@ def read(self, genre, method=None, command=None, _class=None, timeout=None, real
             time.sleep(0.1)
             if self._serial_port.inWaiting() > 0:
                 datas = self._serial_port.read(self._serial_port.inWaiting())
+            self.log.debug("_read : {}".format(_format_debug_bytes(datas)))
             return datas
         elif genre == ProtocolCode.GET_ACCEI_DATA:
             wait_time = 1
