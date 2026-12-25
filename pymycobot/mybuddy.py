@@ -213,6 +213,8 @@ class MyBuddy(MyBuddyCommandGenerator, sms_sts):
             list: A list of float radians [radian1, ...]
         """
         angles = self._mesg(ProtocolCode.GET_ANGLES, id, has_reply=True)
+        if angles is None:
+            return None
         return [round(angle * (math.pi / 180), 3) for angle in angles]
 
     def send_radians(self, id, radians, speed):
@@ -235,17 +237,17 @@ class MyBuddy(MyBuddyCommandGenerator, sms_sts):
             Args:
                 mode(int):0/1
                 0 = BCM
-                1 = BOAND
+                1 = BOARD
         """
         import RPi.GPIO as GPIO  # type: ignore
         self.gpio = GPIO
         if mode == 0:
             self.gpio.setmode(GPIO.BCM)
         else:
-            self.gpio.setmode(GPIO.BOAND)
+            self.gpio.setmode(GPIO.BOARD)
 
     def set_gpio_setup(self, pin_no, mode):
-        """Init GPIO module, and set BCM mode. 
+        """Configure a base IO pin using the selected numbering scheme.
 
         Args:
             pin_no: (int)pin number 1-16.
@@ -344,7 +346,7 @@ class MyBuddy(MyBuddyCommandGenerator, sms_sts):
         return SMBus(IIC_NO)
 
     def base_io_to_gpio(self, pin):
-        """BASE_io = GPIO.BCM:   
+        """Convert base IO to the active numbering scheme (BCM before initialization).
             1 = G7    |   7 = G11  
             2 = G8    |   8 = G9  
             3 = G25  |   9 = G10  
@@ -365,17 +367,13 @@ class MyBuddy(MyBuddyCommandGenerator, sms_sts):
             5V  
             GND  
         """
-        pin_dist = {1:7, 2:8, 3:25, 4:24, 5:23, 6:18, 
-                    7:11, 8:9, 9:10, 10:22, 11:27, 12:17,
-                    13:3, 14:2,'SCL0':3,"SDA0":2, 
-                    15:6, 16:5, 'SCL0':6,"SDA0":5}
-        if pin in pin_dist:
-            _pin = pin
-            pin = pin_dist.get(_pin)
-        else:
-            print('The IO definition exceeds the system support range, and the program exits automatically.')
-            pin = None
-        return pin
+        pin = {'SCL0': 13, 'SDA0': 14, 'SCL1': 15, 'SDA1': 16}.get(pin, pin)
+        if not isinstance(pin, int) or not 1 <= pin <= 16:
+            return None
+        # Both tables follow the same base IO order on the 40-pin header.
+        if getattr(self, 'gpio', None) is not None and self.gpio.getmode() == self.gpio.BOARD:
+            return (26, 24, 22, 18, 16, 12, 23, 21, 19, 15, 13, 11, 5, 3, 31, 29)[pin - 1]
+        return (7, 8, 25, 24, 23, 18, 11, 9, 10, 22, 27, 17, 3, 2, 6, 5)[pin - 1]
 
     def set_gpio_clearup(self,pin_no = None):
         """SET GPIO CLEANUP
@@ -384,8 +382,10 @@ class MyBuddy(MyBuddyCommandGenerator, sms_sts):
             pin_no :(int)pin number 1-16.
             if pin_no = None : cleanup all gpio
         """
-        if pin_no:
+        if pin_no is not None:
             pin_no = self.base_io_to_gpio(pin_no)
+            if pin_no is None:
+                raise ValueError("Invalid base IO pin")
         self.gpio.cleanup(pin_no)
    
     # Other
@@ -403,12 +403,12 @@ class MyBuddy(MyBuddyCommandGenerator, sms_sts):
         return self._serial_port.is_open
     
     def sync_send_angles(self, id, degrees, speed, timeout=15):
-        """Send the angle in synchronous state and return when the target point is reached
+        """Send joint angles and wait for arrival or timeout.
             
         Args:
             degrees: a list of degree values(List[float]), length 6.
             speed: (int) 0 ~ 100
-            timeout: default 7s.
+            timeout: default 15s. Returns self on arrival or timeout.
         """
         t = time.time()
         self.send_angles(id, degrees, speed)
@@ -421,13 +421,13 @@ class MyBuddy(MyBuddyCommandGenerator, sms_sts):
         return self
 
     def sync_send_coords(self, id, coords, speed, mode=0, timeout=15):
-        """Send the coord in synchronous state and return when the target point is reached
+        """Send coordinates and wait for arrival or timeout.
             
         Args:
             coords: a list of coord values(List[float])
             speed: (int) 0 ~ 100
             mode: (int): 0 - angular（default）, 1 - linear
-            timeout: default 7s.
+            timeout: default 15s. Returns self on arrival or timeout.
         """
         t = time.time()
         self.send_coords(id, coords, speed, mode)

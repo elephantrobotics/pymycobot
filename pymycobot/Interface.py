@@ -130,7 +130,7 @@ class MyBuddyCommandGenerator(CommandGenerator):
         Args:
             id: 0/1/2/3 (ALL/L/R/W)
         """
-        self._mesg(ProtocolCode.READ_NEXT_ERROR, id, has_reply=True)
+        return self._mesg(ProtocolCode.READ_NEXT_ERROR, id, has_reply=True)
         
     def set_fresh_mode(self, id, mode):
         """Set command refresh mode
@@ -907,7 +907,7 @@ class MyBuddyCommandGenerator(CommandGenerator):
             id: 0/1/2 (ALL/L/R)
             joint_id: 1 - 6
         """
-        return self._mesg(ProtocolCode.GET_JOINT_CURRENT, id, joint_id)
+        return self._mesg(ProtocolCode.GET_JOINT_CURRENT, id, joint_id, has_reply=True)
 
     def get_plan_speed(self, id = 0):
         """Get planning speed
@@ -1037,7 +1037,7 @@ class MyBuddyCommandGenerator(CommandGenerator):
             right_angles: right arm angle len 6.
             
         Return:
-            int
+            List of decoded collision values, or None if no reply was received.
         """
         degrees1 = [self._angle2int(degree) for degree in left_angles]
         degrees2 = [self._angle2int(degree) for degree in right_angles]

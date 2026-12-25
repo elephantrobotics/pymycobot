@@ -114,6 +114,7 @@ class MyBuddySocket(MyBuddyCommandGenerator):
                     ProtocolCode.IS_ALL_SERVO_ENABLE,
                     ProtocolCode.GET_SERVO_DATA,
                     ProtocolCode.GET_DIGITAL_INPUT,
+                    ProtocolCode.GET_GPIO_IN,
                     ProtocolCode.GET_GRIPPER_VALUE,
                     ProtocolCode.IS_GRIPPER_MOVING,
                     ProtocolCode.GET_SPEED,
@@ -178,6 +179,8 @@ class MyBuddySocket(MyBuddyCommandGenerator):
             list: A list of float radians [radian1, ...]
         """
         angles = self._mesg(ProtocolCode.GET_ANGLES, id, has_reply=True)
+        if angles is None:
+            return None
         return [round(angle * (math.pi / 180), 3) for angle in angles]
 
     def send_radians(self, id, radians, speed):
@@ -228,7 +231,7 @@ class MyBuddySocket(MyBuddyCommandGenerator):
         Args:
             pin_no: (int) pin id.
         """
-        return self._mesg(ProtocolCode.GET_GPIO_IN, pin_no)
+        return self._mesg(ProtocolCode.GET_GPIO_IN, pin_no, has_reply=True)
 
     # Other
     def wait(self, t):
@@ -239,12 +242,12 @@ class MyBuddySocket(MyBuddyCommandGenerator):
         self.sock.close()
         
     def sync_send_angles(self, id, degrees, speed, timeout=15):
-        """Send the angle in synchronous state and return when the target point is reached
+        """Send joint angles and wait for arrival or timeout.
             
         Args:
             degrees: a list of degree values(List[float]), length 6.
             speed: (int) 0 ~ 100
-            timeout: default 7s.
+            timeout: default 15s. Returns self on arrival or timeout.
         """
         t = time.time()
         self.send_angles(id, degrees, speed)
@@ -256,13 +259,13 @@ class MyBuddySocket(MyBuddyCommandGenerator):
         return self
 
     def sync_send_coords(self, id, coords, speed, mode=0, timeout=15):
-        """Send the coord in synchronous state and return when the target point is reached
+        """Send coordinates and wait for arrival or timeout.
             
         Args:
             coords: a list of coord values(List[float])
             speed: (int) 0 ~ 100
             mode: (int): 0 - angular（default）, 1 - linear
-            timeout: default 7s.
+            timeout: default 15s. Returns self on arrival or timeout.
         """
         t = time.time()
         self.send_coords(id, coords, speed, mode)
