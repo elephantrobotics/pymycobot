@@ -64,6 +64,11 @@ mc.send_angle(1, 40, 20)
 - **Parameters:** 
   - `servo_id:` int, 1-4
 
+#### `focus_all_servos()`
+
+- **Function:** Send a power-on command to all servos.
+- **Return value:** `None`. The method does not wait for a reply.
+
 #### `is_controller_connected()`
 
 - **function:** Wether connected with Atom
@@ -118,6 +123,19 @@ mc.send_angle(1, 40, 20)
   - `angles`: a list of degree value(`List[float]`), length 4
   - `speed`: (`int`) 1 ~ 100
 
+#### `get_radians()`
+
+- **Function:** Read the current angles of all four joints in radians.
+- **Return value:** A list of angles in radians (`List[float]`), ordered from joint 1 to joint 4 and rounded to three decimal places.
+
+#### `send_radians(radians, speed)`
+
+- **Function:** Move all four joints to target angles specified in radians.
+- **Parameters:**
+  - `radians` (`List[float]`): Four target angles in radians, ordered from joint 1 to joint 4.
+  - `speed` (`int`): Movement speed.
+- **Return value:** `None`. The method does not wait for a reply.
+
 #### `get_coords()`
 
 - **function:** Obtain robot arm coordinates from a base based coordinate system
@@ -143,6 +161,13 @@ mc.send_angle(1, 40, 20)
 - **Parameters:**
   - coords: ： a list of coords value `[x,y,z,rx]`,length 4
   - speed`(int)`: 1 ~ 100
+
+#### `wait(t)`
+
+- **Function:** Pause the calling Python thread for the specified time. This method does not pause robot motion or check whether the robot has reached its target.
+- **Parameters:**
+  - `t` (`int` or `float`): Time to wait in seconds. Must be zero or greater.
+- **Return value:** The current robot instance (`self`) for method chaining.
 
 #### `pause()`
 
@@ -239,6 +264,11 @@ mc.send_angle(1, 40, 20)
   - `increment`: Incremental movement based on the current position angle
   - `speed`: 1 ~ 100
 
+#### `jog_stop()`
+
+- **Function:** Send a command to stop the current jog movement.
+- **Return value:** `None`. The method does not wait for a reply.
+
 #### `set_encoder(joint_id, encoder, speed)`
 
 - **function**: Set a single joint rotation to the specified potential value
@@ -289,6 +319,23 @@ mc.send_angle(1, 40, 20)
 - **Parameters:**
   - `speed` : (int) 1-100
 - **Return value**：`float` Angle value
+
+#### `get_feed_override()`
+
+- **Function:** Read the current feed rate override.
+- **Return value:** The feed rate override value reported by the robot.
+
+#### `get_acceleration()`
+
+- **Function:** Read the current acceleration setting.
+- **Return value:** The acceleration value reported by the robot.
+
+#### `set_acceleration(acc)`
+
+- **Function:** Set the robot's acceleration.
+- **Parameters:**
+  - `acc` (`int`): Target acceleration.
+- **Return value:** `None`. The method does not wait for a reply.
 
 #### `get_joint_min_angle(joint_id)`
 

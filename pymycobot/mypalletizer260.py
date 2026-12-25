@@ -639,4 +639,4 @@ class MyPalletizer260(CommandGenerator):
         self._serial_port.open()
 
     def go_home(self):
-        self.send_angles([0, 0, 0], 20)
+        self.send_angles([0, 0, 0, 0], 20)
