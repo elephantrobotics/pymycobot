@@ -130,6 +130,11 @@ mam.set_joint_angle(1, 40, 20)
 
 - **描述:** 读取所有关节的最小角度
 
+#### `get_joints_coord()`
+
+- **描述:** 读取机械臂末端的当前位置和姿态。
+- **返回:** 列表 `[x, y, z, rx, ry, rz]`。前三项为位置（毫米），后三项为姿态角（度）。未收到有效数据时返回 `None`。
+
 ### 3. 伺服电机控制
 
 #### `set_servo_calibrate(servo_id)`
@@ -315,6 +320,12 @@ mam.set_joint_angle(1, 40, 20)
 
   - **mode (int): 1 - data 1byte. 2 - data 2byte**
 
+#### `restore_servo_system_param(servo_id)`
+
+- **描述:** 恢复指定舵机的系统参数。
+- **参数:** `servo_id`（`int`）为舵机编号，范围为 1 至 8。
+- **返回:** `None`。发送指令后不等待回包。
+
 ### 5. IO 控制
 
 #### `set_master_out_io_state(io_number, status)`
@@ -475,3 +486,13 @@ mam.set_joint_angle(1, 40, 20)
   - **io_number: 1 - 6**
 
   - **status: 0/1; 0: 低电平; 1: 高电平. 默认: 1**
+
+### 4. SD 卡检测
+
+#### `is_sd_insert()`
+
+- **描述:** 检查 SD 卡是否已插入。
+- **返回:**
+  - `1`：已插入。
+  - `0`：未插入。
+  - `None`：未收到有效数据。

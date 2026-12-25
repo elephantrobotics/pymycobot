@@ -139,6 +139,11 @@ mam.set_joint_angle(1, 40, 20)
 
 - **Description:** Read the minimum angle of all joints
 
+#### `get_joints_coord()`
+
+- **Description:** Read the current position and orientation of the end effector.
+- **Returns:** A list `[x, y, z, rx, ry, rz]` containing three position coordinates in millimeters followed by three orientation angles in degrees. Returns `None` if no valid data is received.
+
 ### 3. Servo motor control
 
 #### `set_servo_calibrate(servo_id)`
@@ -324,6 +329,12 @@ mam.set_joint_angle(1, 40, 20)
 
   - **mode (int): 1 - data 1byte. 2 - data 2byte**
 
+#### `restore_servo_system_param(servo_id)`
+
+- **Description:** Restore the system parameters of the specified servo.
+- **Parameters:** `servo_id` (`int`) is the servo ID, from 1 to 8.
+- **Returns:** `None`. The method sends the command without waiting for a reply.
+
 ### 5. IO control
 
 #### `set_master_out_io_state(io_number, status)`
@@ -484,3 +495,13 @@ mam.set_joint_angle(1, 40, 20)
   - **io_number: 1 - 6**
 
   - **status: 0/1; 0: low; 1: high. default: 1**
+
+### 4. SD card detection
+
+#### `is_sd_insert()`
+
+- **Description:** Check whether an SD card is inserted.
+- **Returns:**
+  - `1` if a card is inserted.
+  - `0` if no card is inserted.
+  - `None` if no valid data is received.
