@@ -677,13 +677,13 @@ mc.send_angle(1, 40, 20)
 
 以下接口仅适用于 270 M5，串口 `MechArm270` 和 `MechArmSocket` 可用。SDA=`GPIO21`，SCL=`GPIO22`。上电默认仍是 TOF；调用 `C4`、`C0` 或 21/22 的 GPIO 命令会占用这对脚。该接口主机等待 `300 ms`，超时不重发。
 
-#### `get_i2c_data(addr, reg, n)`
+#### `get_i2c_data(addr, reg, data_len)`
 
 - **功能:** 从底座 I2C 设备读取数据。
 - **参数:**
   - `addr` (`int`)：7 位地址，`0x00 ~ 0x7D`
   - `reg` (`int`)：寄存器地址。`0xFFFF` 表示不写寄存器；`reg <= 0xFF` 按 8 位寄存器，否则按 16 位寄存器
-  - `n` (`int`)：读取长度，`1 ~ 20`
+  - `data_len` (`int`)：读取长度，`1 ~ 20`
 - **返回值:**
   - 成功：`list`，例如 `[0x12, 0x34]`
   - 失败：`1` 无从机应答，`2` 超时，`3` 参数非法

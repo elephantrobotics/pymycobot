@@ -15,6 +15,10 @@
 - MechArm 270 M5 串口和 Socket 同步新增底座通用 I2C 接口 `get_i2c_data()`、`set_i2c_data()`，协议、返回值和 300 ms 等待与 280 一致。
 - 已将同一套传感器读法写入 MechArm 270 中英文 API 文档第 11 节，后面章节编号顺延。
 
+#### 变更
+
+- `get_i2c_data()` 的读取长度参数由 `n` 改为 `data_len`。
+
 #### 验证
 
 - `tests/mycobot280_i2c_test.py` 和 `tests/mycobot280socket_i2c_test.py` 覆盖读写成功、无寄存器访问、16 位寄存器、协议错误码、无回包不重试和非法参数。

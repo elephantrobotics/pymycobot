@@ -48,7 +48,8 @@ def test_socket_get_i2c_data_returns_list(monkeypatch):
     )
 
     assert robot.get_i2c_data(0x50, 0x10, 2) == [0x12, 0x34]
-    assert fake_sock.writes == [request]
+    assert robot.get_i2c_data(addr=0x50, reg=0x10, data_len=2) == [0x12, 0x34]
+    assert fake_sock.writes == [request, request]
     assert 0.3 in fake_sock.timeouts
 
 

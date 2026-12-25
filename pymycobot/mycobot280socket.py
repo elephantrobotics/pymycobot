@@ -1017,19 +1017,19 @@ class MyCobot280Socket(CommandGenerator):
         self.calibration_parameters(class_name=self.__class__.__name__, pin_no_basic_io_mode=pin_no)
         return self._mesg(ProtocolCode.GET_BASIC_IO_MODE, pin_no, has_reply=True)
 
-    def get_i2c_data(self, addr, reg, n):
+    def get_i2c_data(self, addr, reg, data_len):
         """Read bytes from a base I2C device.
 
         Args:
             addr: 7-bit I2C address, 0x00 ~ 0x7D.
             reg: register address. 0xFFFF means no register write.
-            n: number of bytes to read, 1 ~ 20.
+            data_len: number of bytes to read, 1 ~ 20.
         """
         self.calibration_parameters(
             class_name=self.__class__.__name__,
             i2c_addr=addr,
             i2c_reg=reg,
-            i2c_len=n,
+            i2c_len=data_len,
         )
         reg_high = (reg >> 8) & 0xFF
         reg_low = reg & 0xFF
@@ -1039,7 +1039,7 @@ class MyCobot280Socket(CommandGenerator):
             addr,
             reg_high,
             reg_low,
-            n,
+            data_len,
             has_reply=True,
         )
 

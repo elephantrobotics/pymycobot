@@ -678,13 +678,13 @@ For serial `MechArm270` and `MechArmSocket`, A0-A3 succeed with `[pin_no, value]
 
 These APIs apply only to the 270 M5, and are available on serial `MechArm270` and `MechArmSocket`. SDA=`GPIO21`, SCL=`GPIO22`. Power-on default remains TOF. Calling `C4`, `C0`, or GPIO commands for pins 21/22 occupies this pair. The host waits `300 ms` and does not retry on timeout.
 
-#### `get_i2c_data(addr, reg, n)`
+#### `get_i2c_data(addr, reg, data_len)`
 
 - **function:** Read data from a base I2C device.
 - **Parameters:**
   - `addr` (`int`): 7-bit address, `0x00 ~ 0x7D`
   - `reg` (`int`): register address. `0xFFFF` means no register write. `reg <= 0xFF` uses an 8-bit register, otherwise a 16-bit register
-  - `n` (`int`): number of bytes to read, `1 ~ 20`
+  - `data_len` (`int`): number of bytes to read, `1 ~ 20`
 - **Return value:**
   - Success: `list`, for example `[0x12, 0x34]`
   - Failure: `1` no slave ACK, `2` timeout, `3` invalid parameter
