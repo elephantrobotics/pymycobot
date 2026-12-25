@@ -91,6 +91,17 @@ mc.send_angle(1, 40, 20)
   - `0`: failed
   - `-1`: error data
 
+#### `get_error_information()`
+
+- **Function:** Read the robot's motion error. Python returns the low byte of the protocol error code. For example, `0xD001` returns `1`.
+- **Return value:**
+  - `0`: No motion error.
+  - `1` to `6`: The joint with the corresponding number exceeded its limit.
+  - `16` to `19`: Collision protection triggered.
+  - `32`: No inverse kinematics solution.
+  - `33` to `34`: No adjacent solution for linear motion.
+  - `-1`: No valid reply received.
+
 #### `read_next_error()`
 
 - **function:** Robot Error Detection
@@ -191,6 +202,24 @@ mc.send_angle(1, 40, 20)
 - **Return value:**
   - `1`: completed
 
+#### `get_radians()`
+
+- **Function:** Read the current angles of all six joints in radians.
+- **Return value:** A list of angles in radians (`List[float]`), ordered from joint 1 to joint 6 and rounded to three decimal places.
+
+#### `send_radians(radians, speed)`
+
+- **Function:** Move all six joints to target angles specified in radians.
+- **Parameters:**
+  - `radians` (`List[float]`): Six target angles in radians, ordered from joint 1 to joint 6.
+  - `speed` (`int`): Movement speed from 1 to 100.
+- **Return value:** Same as `send_angles()`.
+
+#### `go_home()`
+
+- **Function:** Move all six joints to 0° at speed `10`.
+- **Return value:** Same as `send_angles()`.
+
 #### `get_coords()`
 
 - **function:** Obtain robot arm coordinates from a base based coordinate system
@@ -234,6 +263,12 @@ mc.send_angle(1, 40, 20)
 
 - **Function:** Get the planned coordinates of the robot arm from the reference-based coordinate system
 - **Return value:** List of floating point coordinates: [x, y, z, rx, ry, rz]
+
+#### `wait(t)`
+
+- **Function:** Pause the calling Python thread for the specified time. This method does not pause robot motion or check whether the robot has reached its target.
+- **Parameter:** `t` (`int` or `float`) is the number of seconds to wait. It must be zero or greater.
+- **Return value:** The current robot instance (`self`) for method chaining.
 
 #### `pause()`
 
@@ -566,11 +601,8 @@ mc.send_angle(1, 40, 20)
 
 #### `set_void_compensate(mode)`
 
-- **function:** Set void compensation mode
-- **Parameters**：
-  - `mode`: (`int`)  0 - close, 1 - open
-- **Return value:**
-  - `1`: completed
+- **Function:** Set backlash compensation mode. When enabled, the robot automatically compensates for joint backlash at the end of each movement.
+- **Parameter:** Set `mode` (`int`) to `0` to disable compensation or `1` to enable it.
 
 ### 8. Robotic arm end IO control
 
