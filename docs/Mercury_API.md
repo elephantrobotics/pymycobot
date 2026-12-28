@@ -118,15 +118,12 @@ print(right_arm.get_angles())
 
 ### 2. Overall Status
 
-#### `power_on()`
+#### `power_on(mode=1)`
 
-- **function:** atom open communication (default open)
-
-  - Attentions： After executing poweroff or pressing emergency stop, it takes 7 seconds to power on and restore power
-
-- **Return value:**
-  - `1` - Power on completed.
-  - `0` - Power on failed
+- **Function:** Power on and initialize the arm.
+- **Parameters:** `mode=1` enables the motors. `mode=0` initializes the arm without enabling them.
+- **Note:** Allow about 7 seconds to restore power after power-off or an emergency stop.
+- **Return value:** `1` powered on, `2` power-on failed, `-1` no valid reply.
 
 #### `power_off()`
 
@@ -139,11 +136,7 @@ print(right_arm.get_angles())
 #### `is_power_on()`
 
 - **function:** judge whether robot arms is powered on or not
-
-- **Return value:**
-  - `1`: power on
-  - `0`: power off
-  - `-1`: error
+- **Return value:** `0` off, `1` powered on, `2` power-on failed (B1 and X1), `-1` no valid reply.
 
 #### `release_all_servos()`
 
@@ -178,7 +171,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `1`: Always execute the latest command first.
   - `0`: Execute instructions sequentially in the form of a queue.
-
+- **Return value:** Device response code, or `-1` if no valid reply is received.
 
 #### `is_init_calibration()`
 
@@ -271,6 +264,12 @@ print(right_arm.get_angles())
 
 ### 3.MDI Mode and Operation
 
+#### `go_home(robot=1, speed=20, _async=False)`
+
+- **Function:** Move the current arm to its home pose `[0, 0, 0, 0, 0, 90, 0]` (°).
+- **Parameters:** `speed` ranges from 1 to 100. `robot=1` moves only J1–J7. `robot=2` first moves J11–J13 to 0° in sequence. Use this option only on an X1 right-arm instance with these joints. It does not switch connections.
+- **Return value:** Result of the final `send_angles()` call. With `_async=True`, `1` means only that the command was sent.
+
 #### `get_angles()`
 
 - **function:** Get arm joint angles J1–J7.
@@ -303,24 +302,32 @@ print(right_arm.get_angles())
   - `speed`：the speed and range of the robotic arm's movement 1~100
   - `_async`: asynchronous mode, default `False`.
 - **X1:** Control J11–J13 individually using the right-arm instance.
+- **Return value:** With in-position feedback enabled, `0` means the target was reached. See the motion codes above for other results. `-1` means no valid reply and `-2` means motion stopped without in-position feedback. With `_async=True`, `1` means only that the command was sent.
 
-#### `send_angles(angles, speed)`
+#### `send_angles(angles, speed, _async=False)`
 
 - **function：** Send all angles to all joints of the robotic arm
 - **Parameters:**
   - `angles`: a list of seven angles for J1–J7; X1 J11–J13 are not included.
   - `speed`: (`int`) 1 ~ 100
+- **Return value:** With in-position feedback enabled, `0` means the target was reached. See the motion codes above for other results. `-1` means no valid reply and `-2` means motion stopped without in-position feedback. With `_async=True`, `1` means only that the command was sent.
 
 #### `get_coords()`
 
 - **function:** Obtain robot arm coordinates from a base based coordinate system
 - **Return value:** a float list of coord:[x, y, z, rx, ry, rz]
 
-#### `send_coord(id, coord, speed)`
+#### `sync_send_angles(degrees, speed, timeout=15)`
+
+- **Function:** Send seven joint angles and poll for arrival.
+- **Parameters:** `degrees` contains J1–J7 angles in degrees. `speed` ranges from 1 to 100. The `timeout` timer (default 15 seconds) starts before `send_angles()` and cannot interrupt that call.
+- **Return value:** `1` if arrival is confirmed, `0` if the timeout expires without confirmation.
+
+#### `send_coord(coord_id, coord, speed, _async=False)`
 
 - **function:** send one coord to robot arm
 - **Parameters:**
-  - `id`:send one coord to robot arm, 1-6 corresponds to [x, y, z, rx, ry, rz]
+  - `coord_id`:send one coord to robot arm, 1-6 corresponds to [x, y, z, rx, ry, rz]
   - `coord`: coord value(`float`)
     | Coord Id | range |
     | ---- | ---- |
@@ -331,13 +338,15 @@ print(right_arm.get_angles())
     | 5 | -180 ~ 180 |
     | 6 | -180 ~ 180 |
   - `speed`: (`int`) 1-100
+- **Return value:** With in-position feedback enabled, `0` means the target was reached. See the motion codes above for other results. `-1` means no valid reply and `-2` means motion stopped without in-position feedback. With `_async=True`, `1` means only that the command was sent.
 
-#### `send_coords(coords, speed, mode)`
+#### `send_coords(coords, speed, _async=False)`
 
 - **function:**: Send overall coordinates and posture to move the head of the robotic arm from its original point to your specified point
 - **Parameters:**
   - coords: ： a list of coords value `[x,y,z,rx,ry,rz]`,length6
   - speed`(int)`: 1 ~ 100
+- **Return value:** With in-position feedback enabled, `0` means the target was reached. See the motion codes above for other results. `-1` means no valid reply and `-2` means motion stopped without in-position feedback. With `_async=True`, `1` means only that the command was sent.
 
 #### `pause(deceleration=False)`
 
@@ -365,16 +374,14 @@ print(right_arm.get_angles())
 #### `resume()`
 
 - **function:** resume the robot movement and complete the previous command
+- **Return value:** Device response code, or `-1` if no valid reply is received.
 
-#### `stop(deceleration=False)`
+#### `stop(deceleration=0, _async=False)`
 
 - **function:** stop all movements of robot
 - **Parameters:**
   - deceleration: ： Whether to slow down and stop. Defaults to False.
-- **Return value**:
-  - `1` - stopped
-  - `0` - not stop
-  - `-1` - error
+- **Return value:** In synchronous mode, `1` means stopped, `0` means not stopped and `-1` means no valid reply. With `_async=True`, `1` means only that the command was sent.
 
 #### `is_in_position(data, flag)`
 
@@ -498,37 +505,41 @@ print(right_arm.get_angles())
 
 ### 4. JOG Mode and Operation
 
-#### `jog_angle(joint_id, direction, speed)`
+#### `jog_angle(joint_id, direction, speed, _async=True)`
 
 - **function:** jog control angle
 - **Parameters**:
   - `joint_id`: Represents the joints of the robotic arm, represented by joint IDs ranging from 1 to 7
   - `direction(int)`: To control the direction of movement of the robotic arm, input `0` as negative value movement and input `1` as positive value movement
   - `speed`: 1 ~ 100
+- **Return value:** With in-position feedback enabled, `0` means the target was reached. See the motion codes above for other results. `-1` means no valid reply and `-2` means motion stopped without in-position feedback. With `_async=True`, `1` means only that the command was sent.
 
-#### `jog_coord(coord_id, direction, speed)`
+#### `jog_coord(coord_id, direction, speed, _async=True)`
 
 - **function:** jog control coord.
 - **Parameters:**
   - `coord_id`: (`int`) Coordinate range of the robotic arm: 1~6
   - `direction`:(`int`) To control the direction of machine arm movement, `0` - negative value movement, `1` - positive value movement
   - `speed`: 1 ~ 100
+- **Return value:** With in-position feedback enabled, `0` means the target was reached. See the motion codes above for other results. `-1` means no valid reply and `-2` means motion stopped without in-position feedback. With `_async=True`, `1` means only that the command was sent.
 
-#### `jog_increment_angle(joint_id, increment, speed)`
+#### `jog_increment_angle(joint_id, increment, speed, _async=False)`
 
 - **function:** Single joint angle increment control
 - **Parameters**:
   - `joint_id`: 1-7
   - `increment`: Incremental movement based on the current position angle
   - `speed`: 1 ~ 100
+- **Return value:** With in-position feedback enabled, `0` means the target was reached. See the motion codes above for other results. `-1` means no valid reply and `-2` means motion stopped without in-position feedback. With `_async=True`, `1` means only that the command was sent.
 
-#### `jog_increment_coord(coord_id, increment, speed)`
+#### `jog_increment_coord(coord_id, increment, speed, _async=False)`
 
 - **function:** Single joint angle increment control
 - **Parameters**:
   - `joint_id`: axis id 1 - 6.
   - `increment`: Incremental movement based on the current position coord
   - `speed`: 1 ~ 100
+- **Return value:** With in-position feedback enabled, `0` means the target was reached. See the motion codes above for other results. `-1` means no valid reply and `-2` means motion stopped without in-position feedback. With `_async=True`, `1` means only that the command was sent.
 
 #### `jog_rpy(axis, direction, speed, _async=True)`
 
@@ -562,7 +573,7 @@ print(right_arm.get_angles())
 #### `get_solution_angles()`
 
 - **function:** Obtain the value of zero space deflection angle
-- **Return value**：Zero space deflection angle value
+- **Return value:** Null-space deflection angle in degrees (`float`), or `-1` if no valid reply is received.
 
 #### `set_solution_angles(angle, speed)`
 
@@ -573,6 +584,7 @@ print(right_arm.get_angles())
   - ` angle` : Input the angle range of joint 1, angle range -90 to 90
 
   - `speed` : 1 - 100.
+- **Return value:** With in-position feedback enabled, `0` means the target was reached. See the motion codes above for other results. `-1` means no valid reply and `-2` means motion stopped without in-position feedback.
 
 ### 6. Joint software limit operation
 
@@ -596,6 +608,7 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `joint_id`: Joint ID.
   - `degree`: Minimum angle in degrees, within the joint's permitted range.
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `set_joint_max_angle(joint_id, degree)`
 
@@ -603,14 +616,22 @@ print(right_arm.get_angles())
 - **Parameters:**
   - `joint_id`: Joint ID.
   - `degree`: Maximum angle in degrees, within the joint's permitted range.
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 ### 7. Joint motor control
+
+#### `set_servos_calibration()`
+
+- **Function:** Calibrate J1–J7 in sequence using their current positions as zero references.
+- **Warning:** Use only when every joint is in the specified calibration pose.
+- **Return value:** `None`. This method does not check individual calibration results.
 
 #### `set_servo_calibration(servo_id)`
 
 - **function:** The current position of the calibration joint actuator is the angle zero point
 - **Parameters**:
   - `servo_id`: 1 - 7
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `release_servo(servo_id)`
 
@@ -651,18 +672,18 @@ print(right_arm.get_angles())
 - **function**：Clear joint abnormalities
 - **Parameters**：
   - `joint_id`: int. joint id 1 - 7
+- **Return value:** Device response code, or `-1` if no valid reply is received.
+
+#### `clear_zero_pos()`
+
+- **Function:** Clear the zero references stored on the controller (`0x0A`).
+- **Warning:** Restart the entire robot and recalibrate the zero references before commanding any motion.
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `get_zero_pos()`
 
 - **Function:** Read zero-position encoder values. The left arm covers J1–J7; the right arm also includes J13.
 - **Return value:** List of zero-position encoder values; `-1` if no valid reply is received.
-
-#### `clear_encoder_error(joint_id)`
-
-- **Function:** Clear an encoder error on the specified joint. Use this only for a confirmed encoder error and recheck status afterwards.
-- **Parameters:** `joint_id`: joint number.
-- **Return value:** `1` indicates device confirmation; `-1` if no valid reply.
-- **Models:** B1 and X1; not supported on A1.
 
 #### `set_break(joint_id, value)`
 
@@ -734,6 +755,7 @@ print(right_arm.get_angles())
 - **Parameters**
   - `pin_no` (int): Pin number
   - `pin_signal` (int): 0 / 1
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `get_digital_input(pin_no)`
 
@@ -768,6 +790,7 @@ print(right_arm.get_angles())
     - `3` : Parallel gripper
 
     - `4` : Flexible gripper
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `set_gripper_value(gripper_value, speed, gripper_type=None)`
 
@@ -788,16 +811,19 @@ print(right_arm.get_angles())
     - `3` : Parallel gripper
 
     - `4` : Flexible gripper
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `set_gripper_calibration()`
 
 - **function**: Set the current position of the gripper to zero
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `set_gripper_enabled(value)`
 
 - **function**: Adaptive gripper enable setting
 - **Parameters**:
   - `value` 1: Enable 0: Release
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `set_gripper_mode(mode)`
 
@@ -806,6 +832,7 @@ print(right_arm.get_angles())
   - `value` :
     - 0: Transparent transmission mode
     - 1: normal mode
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `get_gripper_mode()`
 
@@ -845,6 +872,7 @@ print(right_arm.get_angles())
   - `g (int)`: 0 ~ 255
 
   - `b (int)`: 0 ~ 255
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 <!-- **7.8** `get_zero_pos()`
 
@@ -858,18 +886,38 @@ print(right_arm.get_angles())
 
 ### 11. Drag Teaching
 
+#### `get_filter_len(rank)`
+
+- **Function:** Read a filter length or the drag teaching sampling period (`0x7E`, A1, B1 and X1).
+- **Parameters:** `rank` (integer) selects the setting.
+  - `1` Drag teaching sampling filter
+  - `2` Drag teaching playback filter
+  - `3` Joint velocity fusion filter
+  - `4` Cartesian velocity fusion filter
+  - `5` Drag teaching sampling period
+- **Return value:** Current setting (integer), or `-1` if no valid reply is received.
+
+#### `set_filter_len(rank, value)`
+
+- **Function:** Set a filter length or the drag teaching sampling period (`0x7F`, A1, B1 and X1).
+- **Parameters:** `rank` is an integer from 1 to 5 as defined in `get_filter_len()`. `value` is an integer from 1 to 100.
+- **Return value:** Device response code, or `-1` if no valid reply is received.
+
 #### `drag_teach_save()`
 
 - **function:** Start recording and dragging teaching points.
   - Note: In order to display the best sports effect, the recording time should not exceed 90 seconds
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `drag_teach_pause()`
 
 - **function:** Pause sampling
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `drag_teach_execute()`
 
 - **function:** Start dragging the teach-in point, executing it only once.
+- **Return value:** If no trajectory has been recorded, returns `There is currently no trajectory path. Please record first!` Otherwise, returns the motion result. With in-position feedback enabled, `0` means the target was reached. See the motion codes above for other results. `-1` means no valid reply and `-2` means motion stopped without in-position feedback.
 
 #### `get_drag_fifo()`
 
@@ -903,7 +951,7 @@ print(right_arm.get_angles())
 
 - **function:** Set tool coordinate system.
 - **Parameters**：`coords`: (`list`) [x, y, z, rx, ry, rz].
-- **Return value:** NULL
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `get_tool_reference(coords)`
 
@@ -914,7 +962,7 @@ print(right_arm.get_angles())
 
 - **function:** Set world coordinate system.
 - **Parameters**：`coords`: (`list`) [x, y, z, rx, ry, rz].
-- **Return value:** NULL
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `get_world_reference()`
 
@@ -925,6 +973,7 @@ print(right_arm.get_angles())
 
 - **function:** Set base coordinate system.
 - **Parameters：**`rftype`: 0 - base 1 - tool.
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `get_reference_frame()`
 
@@ -938,6 +987,7 @@ print(right_arm.get_angles())
 - **function:** Set movement type.
 - **Parameters**：
   - `move_type`: 1 - movel, 0 - moveJ.
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `get_movement_type()`
 
@@ -951,6 +1001,7 @@ print(right_arm.get_angles())
 - **function:** Get end coordinate system
 - **Parameters:**
   - `end (int)`: `0` - flange, `1` - tool
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `get_end_type()`
 
@@ -994,6 +1045,7 @@ print(right_arm.get_angles())
   `transpoint(list)`：Arc passing through point coordinates
   `endpoint (list)`：Arc endpoint coordinates
   ` speed(int)`： 1 ~ 100
+- **Return value:** With in-position feedback enabled, `0` means the target was reached. See the motion codes above for other results. `-1` means no valid reply and `-2` means motion stopped without in-position feedback.
 
 #### `write_move_c_r(coords, r, speed, rank=0)`
 
@@ -1010,6 +1062,7 @@ print(right_arm.get_angles())
 - **Parameters**：
   - `pin_no` (`int`) Pin port number, range 1 ~ 6
   - `pin_signal` (`int`): 0 - low. 1 - high
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `get_base_io_input(pin_no)`
 
@@ -1023,6 +1076,7 @@ print(right_arm.get_angles())
 #### `tool_serial_restore()`
 
 - **function**：485 factory reset
+- **Return value:** Device response code, or `-1` if no valid reply is received.
 
 #### `tool_serial_ready()`
 
@@ -1063,12 +1117,11 @@ print(right_arm.get_angles())
 - **Parameters**: baud (int): baud rate
 - **Return value:** Mercury returns the `tool_serial_ready()` result; this does not confirm that the baud-setting command succeeded.
 
-#### `tool_serial_set_timeout(max_time)`
+#### `tool_serial_set_timeout(max_time=10000)`
 
 - **function:** Set the 485 timeout in milliseconds (default 10000 ms).
 - **Parameters**: max_time (int): timeout from 1000 to 10000 ms.
-- **Return value:** NULL
-
+- **Return value:** `1` on device acknowledgement, `-1` if no valid reply is received.
 
 #### `get_tool_config()`
 
