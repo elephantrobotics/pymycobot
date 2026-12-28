@@ -680,11 +680,13 @@ mc.send_angle(1, 40, 20)
 
 For serial `MechArm270` and `MechArmSocket`, A0-A3 succeed with `[pin_no, value]` and return `-1` on no reply or reply mismatch.
 
+On the 270 M5, pins `1` and `3` can be used as GPIO only during WiFi or Bluetooth communication. Keep the Type-C cable disconnected while using these pins as GPIO. At power-on, neither pin has a GPIO mode or a default logic level. The Type-C serial port is restored when you exit WiFi or Bluetooth mode.
+
 #### `set_basic_output(pin_no, pin_signal)`
 
 - **function**：Set Base IO Output. The pin must already be in output mode.
 - **Parameters**：
-  - `pin_no` (`int`): `2, 5, 21, 22, 26`. Pins `35` and `36` cannot be outputs.
+  - `pin_no` (`int`): `1, 2, 3, 5, 19, 21, 22, 26`. Pins `35` and `36` cannot be outputs.
   - `pin_signal` (`int`): 0 - low. 1 - high
 - **Return value:**
   - Success: `[pin_no, pin_signal]`
@@ -694,7 +696,7 @@ For serial `MechArm270` and `MechArmSocket`, A0-A3 succeed with `[pin_no, value]
 
 - **function:** Read base IO input. The pin must already be in input mode.
 - **Parameters:**
-  - `pin_no` (`int`): `2, 5, 21, 22, 26, 35, 36`
+  - `pin_no` (`int`): `1, 2, 3, 5, 19, 21, 22, 26, 35, 36`
 - **Return value:**
   - Success: `[pin_no, pin_signal]`, where `pin_signal` is `0` for low and `1` for high
   - Failure: `-1`
@@ -703,7 +705,7 @@ For serial `MechArm270` and `MechArmSocket`, A0-A3 succeed with `[pin_no, value]
 
 - **function:** Set base IO pin mode.
 - **Parameters:**
-  - `pin_no` (`int`): `2, 5, 21, 22, 26, 35, 36` when `pin_mode=0`; `2, 5, 21, 22, 26` when `pin_mode=1`
+  - `pin_no` (`int`): `1, 2, 3, 5, 19, 21, 22, 26, 35, 36` when `pin_mode=0`; `1, 2, 3, 5, 19, 21, 22, 26` when `pin_mode=1`
   - `pin_mode` (`int`): `0` input, `1` output. Pins `35` and `36` can only be inputs.
 - **Return value:**
   - Success: `[pin_no, pin_mode]`
@@ -713,7 +715,7 @@ For serial `MechArm270` and `MechArmSocket`, A0-A3 succeed with `[pin_no, value]
 
 - **function:** Read base IO pin mode.
 - **Parameters:**
-  - `pin_no` (`int`): `2, 5, 21, 22, 26, 35, 36`
+  - `pin_no` (`int`): `1, 2, 3, 5, 19, 21, 22, 26, 35, 36`
 - **Return value:**
   - Success: `[pin_no, pin_mode]`
   - Failure: `-1`
@@ -722,7 +724,7 @@ For serial `MechArm270` and `MechArmSocket`, A0-A3 succeed with `[pin_no, value]
 | --- | --- | --- |
 | `0` | Input | `35`, `36` |
 | `1` | Output | `2`, `5` |
-| `0xFF` (`255`) | GPIO mode has not been set since power-on | `21`, `22`, `26` |
+| `0xFF` (`255`) | GPIO mode has not been set since power-on | `1`, `3`, `19`, `21`, `22`, `26` |
 
 ### 11. Base general I2C
 

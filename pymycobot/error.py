@@ -928,29 +928,19 @@ def calibration_parameters(**kwargs):
                     raise MyCobot280DataException(
                         "The value supported by parameter {} is in [1, 2, 3, 4, 5, 6, 254], but the received value is {}".format(
                             parameter, value))
-            elif parameter in ["pin_no_basic_input", "pin_no_basic_io_mode"]:
+            elif parameter in ("pin_no_basic_input", "pin_no_basic_io_mode",
+                               "pin_no_basic_output", "set_pin_no_basic_io_mode"):
                 check_value_type(parameter, value_type, MyCobot280DataException, int)
-                if value not in [2, 5, 21, 22, 26, 35, 36]:
-                    raise MyCobot280DataException(
-                        "The value supported by parameter {} is in [2, 5, 21, 22, 26, 35, 36], but the received value is {}".format(
-                            parameter, value))
-            elif parameter == "pin_no_basic_output":
-                check_value_type(parameter, value_type, MyCobot280DataException, int)
-                if value not in [2, 5, 21, 22, 26]:
-                    raise MyCobot280DataException(
-                        "The value supported by parameter {} is in [2, 5, 21, 22, 26], but the received value is {}".format(
-                            parameter, value))
-            elif parameter == "set_pin_no_basic_io_mode":
-                check_value_type(parameter, value_type, MyCobot280DataException, int)
-                pin_io_mode = kwargs.get('pin_io_mode', None)
-                if pin_io_mode == 1:
-                    pin_no = [2, 5, 21, 22, 26]
-                else:
-                    pin_no = [2, 5, 21, 22, 26, 35, 36]
-                if value not in pin_no:
+                pins = [2, 5, 21, 22, 26] if kwargs.get("unoq_bridge") else [1, 2, 3, 5, 19, 21, 22, 26]
+                is_output = parameter == "pin_no_basic_output" or (
+                    parameter == "set_pin_no_basic_io_mode" and kwargs.get("pin_io_mode") == 1
+                )
+                if not is_output:
+                    pins.extend([35, 36])
+                if value not in pins:
                     raise MyCobot280DataException(
                         "The value supported by parameter {} is in {}, but the received value is {}".format(
-                            parameter, pin_no, value))
+                            parameter, pins, value))
             elif parameter == "i2c_addr":
                 check_value_type(parameter, value_type, MyCobot280DataException, int)
                 if not 0x00 <= value <= 0x7D:
@@ -1393,23 +1383,23 @@ def calibration_parameters(**kwargs):
                     check_0_or_1(parameter, value, [0, 1], value_type, MechArmDataException, int)
             elif parameter in ["pin_no_basic_input", "pin_no_basic_io_mode"]:
                 check_value_type(parameter, value_type, MechArmDataException, int)
-                if value not in [2, 5, 21, 22, 26, 35, 36]:
+                if value not in [1, 2, 3, 5, 19, 21, 22, 26, 35, 36]:
                     raise MechArmDataException(
-                        "The value supported by parameter {} is in [2, 5, 21, 22, 26, 35, 36], but the received value is {}".format(
+                        "The value supported by parameter {} is in [1, 2, 3, 5, 19, 21, 22, 26, 35, 36], but the received value is {}".format(
                             parameter, value))
             elif parameter == "pin_no_basic_output":
                 check_value_type(parameter, value_type, MechArmDataException, int)
-                if value not in [2, 5, 21, 22, 26]:
+                if value not in [1, 2, 3, 5, 19, 21, 22, 26]:
                     raise MechArmDataException(
-                        "The value supported by parameter {} is in [2, 5, 21, 22, 26], but the received value is {}".format(
+                        "The value supported by parameter {} is in [1, 2, 3, 5, 19, 21, 22, 26], but the received value is {}".format(
                             parameter, value))
             elif parameter == "set_pin_no_basic_io_mode":
                 check_value_type(parameter, value_type, MechArmDataException, int)
                 pin_io_mode = kwargs.get('pin_io_mode', None)
                 if pin_io_mode == 1:
-                    pin_no = [2, 5, 21, 22, 26]
+                    pin_no = [1, 2, 3, 5, 19, 21, 22, 26]
                 else:
-                    pin_no = [2, 5, 21, 22, 26, 35, 36]
+                    pin_no = [1, 2, 3, 5, 19, 21, 22, 26, 35, 36]
                 if value not in pin_no:
                     raise MechArmDataException(
                         "The value supported by parameter {} is in {}, but the received value is {}".format(

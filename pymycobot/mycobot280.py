@@ -120,6 +120,8 @@ class MyCobot280(CommandGenerator):
         if thread_lock:
             self.lock = threading.Lock()
         if unoq_bridge:
+            # Keep the original Bridge pin limits for inherited base IO methods too.
+            self.calibration_parameters = lambda **kwargs: calibration_parameters(**kwargs, unoq_bridge=True)
             try:
                 from arduino.app_utils import Bridge
             except ImportError as exc:
