@@ -93,15 +93,18 @@ class MyCobot280Socket(CommandGenerator):
     _write = write
     _read = read
 
-    def __init__(self, ip, netport=9000, debug=False, timeout=1.0):
+    def __init__(self, ip, netport=9000, debug=False, timeout=1.0, uno_r4=False):
         """
         Args:
             ip: Server ip
             netport: Server port
             timeout: Socket read timeout in seconds.
+            uno_r4: Validate base IO pins for UNO R4 WiFi instead of M5.
         """
         super(MyCobot280Socket, self).__init__(debug)
         self.calibration_parameters = calibration_parameters
+        if uno_r4:
+            self.calibration_parameters = lambda **kwargs: calibration_parameters(**kwargs, uno_r4=True)
         self.SERVER_IP = ip
         self.SERVER_PORT = netport
         self.timeout = timeout
@@ -139,12 +142,23 @@ class MyCobot280Socket(CommandGenerator):
             return result
 
     def _res(self, real_command, has_reply, genre):
-        if genre == ProtocolCode.SET_SSID_PWD or genre == ProtocolCode.GET_SSID_PWD:
-            self._write(self._flatten(real_command), "socket")
-            data = self._read(genre, method='socket', timeout=self.timeout)
-            if genre == ProtocolCode.GET_SSID_PWD and not data:
+        if genre in (ProtocolCode.SET_SSID_PWD, ProtocolCode.GET_SSID_PWD, ProtocolCode.SET_SERVER_PORT):
+            self.sock.settimeout(self.timeout)
+            try:
+                if genre == ProtocolCode.SET_SSID_PWD:
+                    # Send credentials within 200 ms without waiting for an intermediate ACK.
+                    self._write([0xFE, 0xFE, 2, genre, 0xFA], "socket")
+                    time.sleep(0.02)
+                self._write(real_command, "socket")
+                data = self._read(genre, method="socket", timeout=self.timeout)
+            except (ConnectionError, socket.timeout):
                 return -1
-        elif genre == ProtocolCode.BASIC_I2C_TRANSACT:
+            if not data:
+                return -1
+            if genre == ProtocolCode.SET_SERVER_PORT and data == bytes(real_command):
+                return 1
+            return self._process_received(data, genre)
+        if genre == ProtocolCode.BASIC_I2C_TRANSACT:
             # Protocol requires a 300 ms host wait and no retry on timeout.
             self._write(self._flatten(real_command), "socket")
             data = self._read(genre, method='socket', timeout=0.3)
@@ -165,8 +179,6 @@ class MyCobot280Socket(CommandGenerator):
                 break
             else:
                 return -1
-        if genre == ProtocolCode.SET_SSID_PWD:
-            return 1
         if genre in (
             ProtocolCode.SET_BASIC_OUTPUT,
             ProtocolCode.GET_BASIC_INPUT,

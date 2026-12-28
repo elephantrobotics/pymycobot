@@ -20,6 +20,26 @@ print(angles)
 mc.send_angle(1, 40, 20)
 ```
 
+### Arduino UNO R4 WiFi
+
+For the UNO R4 WiFi base (firmware V1.0.0), pass `uno_r4=True` to validate the base IO pins against the R4 pinout. Omitting the option or passing `False` selects M5 pin validation. This option only affects pin checks for A0–A3. Communication, WiFi setup and motion control are unchanged. Do not combine it with `unoq_bridge=True`.
+
+USB serial defaults to 115200 baud. Choose one connection below and substitute your serial port or IP address.
+
+```python
+from pymycobot import MyCobot280, MyCobot280Socket
+
+mc = MyCobot280("COM3", uno_r4=True)
+# mc = MyCobot280Socket("192.168.1.100", 9000, uno_r4=True)
+print(mc.get_basic_version())         # 1.0
+print(mc.get_basic_modify_version())  # 0
+print(mc.get_basic_io_mode(14))       # [14, 255]
+```
+
+Connect the R4 to a 2.4 GHz WiFi network on the same LAN as the computer. The LED matrix displays OK while disconnected and scrolls the IP address once connected. The default TCP port is 9000. The board accepts one TCP client at a time. USB and TCP can operate simultaneously. Each reply returns over the connection that sent the command.
+
+The R4 lacks the M5 TOF, general-purpose I2C, LCD and physical button features. `get_tof_distance()`, `get_i2c_data()` and `set_i2c_data()` are for the M5 only.
+
 ### Arduino UNO Q Connection Modes
 
 When using myCobot 280 with Arduino UNO Q, choose the initialization method according to where the Python program runs.
@@ -102,7 +122,7 @@ In TCP mode, firmware timeout or partial-frame responses are also logged by the 
 
 #### `get_basic_version()`
 
-- **function：** Get basic firmware version for M5 version
+- **function：** Get the M5 or UNO R4 WiFi base firmware version
 - **Return value：** `float` firmware version
 
 #### `get_basic_modify_version()`
@@ -902,6 +922,10 @@ In TCP mode, firmware timeout or partial-frame responses are also logged by the 
 
 For serial `MyCobot280` and `MyCobot280Socket`, A0-A3 succeed with `[pin_no, value]` and return `-1` on no reply or reply mismatch. The UNO Q Bridge path with `unoq_bridge=True` is not synced yet and still uses the old return values.
 
+**UNO R4 WiFi** accepts integer pins 2–19 for all four APIs below. All support both input and output. Pins 14–19 map to A0–A5 on top connector group 5 and use digital levels. Pins 0 and 1 are reserved for the Atom serial link. At power-on, pins 2 and 5 are outputs driven high. All other usable pins report mode `0xFF` (255). Call `set_basic_io_mode(pin_no, 0)` before reading or `set_basic_io_mode(pin_no, 1)` before writing. A mode mismatch produces no reply and returns `-1`. With `uno_r4=True`, pins outside 2–19, invalid modes and invalid levels raise `MyCobot280DataException` before transmission.
+
+The pin lists and power-on table below apply to the **280 M5**.
+
 On the 280 M5, pins `1` and `3` can be used as GPIO only during WiFi or Bluetooth communication. Keep the Type-C cable disconnected while using these pins as GPIO. At power-on, neither pin has a GPIO mode or a default logic level. The Type-C serial port is restored when you exit WiFi or Bluetooth mode.
 
 #### `set_basic_output(pin_no, pin_signal)`
@@ -1446,9 +1470,11 @@ Full temperature, humidity, and pressure conversion still follows the ENV-IV exa
 
 ### 13. WLAN Setting
 
+**UNO R4 WiFi** configuration is best done over USB. The SSID and password are limited to 32 and 64 UTF-8 bytes respectively. The R4 reconnects after `set_ssid_pwd()`. The result of `get_ssid_pwd()` is `(account, password)`. Keep it out of logs. `set_server_port()` accepts 1–32767 and restarts the TCP service. Reconnect using the new port. Network settings and the port persist across power cycles. Setters return `1` on acknowledgement. Missing or invalid replies return `-1`. Out-of-range arguments raise `MyCobot280DataException`.
+
 #### `set_ssid_pwd(account, password)`
 
-- **function:** Change connected wifi. (Apply to m5)
+- **function:** Change connected wifi. (M5 and UNO R4 WiFi)
 - **Parameters:**
   - `account` (`str`) new wifi account
   - `password` (`str`) new wifi password
@@ -1457,7 +1483,7 @@ Full temperature, humidity, and pressure conversion still follows the ENV-IV exa
 
 #### `get_ssid_pwd()`
 
-- **function:** Get connected wifi account and password. (Apply to m5)
+- **function:** Get connected wifi account and password. (M5 and UNO R4 WiFi)
 - **Return value:** (account, password)
 
 #### `set_server_port(port)`

@@ -6,6 +6,7 @@ import struct
 import logging
 import sys
 import platform
+import socket
 
 import serial
 from pymycobot.robot_info import Robot320Info
@@ -850,6 +851,19 @@ class DataProcessor(object):
     def _process_received(self, data, genre, arm=6):
         if not data:
             return None
+        if self.__class__.__name__ in ("MyCobot280", "MyCobot280Socket") and not getattr(self, "unoq_bridge", False):
+            if genre == ProtocolCode.SET_SSID_PWD:
+                return 1 if data == bytes([0xFE, 0xFE, 2, genre, 0xFA]) else -1
+            if genre == ProtocolCode.SET_SERVER_PORT:
+                return 1 if data == bytes([0xFE, 0xFE, 3, genre, 1, 0xFA]) else -1
+            if genre == ProtocolCode.GET_SSID_PWD:
+                account, sep, password = data.rstrip(b'\r\n').partition(b' password: ')
+                if not sep or not account.startswith(b'ssid: ') or len(account[6:]) > 32 or len(password) > 64:
+                    return -1
+                try:
+                    return account[6:].decode(), password.decode()
+                except UnicodeDecodeError:
+                    return -1
         if genre == 177:
             data = data.decode("utf-8").split(" ")
             return data[1], data[-1]
@@ -1235,7 +1249,7 @@ def parse_i2c_reply(real_command, data):
 
 
 def write(self, command, method=None):
-    if len(command) > 3 and command[3] == 176 and len(command) > 5:
+    if len(command) > 5 and command[3] == ProtocolCode.SET_SSID_PWD:
         command = "'" + command[4] + "'" + "(" + command[5] + ")"
         command = command.encode()
     if method == "socket":
@@ -1349,11 +1363,26 @@ def read(self, genre, method=None, command=None, _class=None, timeout=None, real
                     wait_time = 0.3
         try:
             self.sock.settimeout(wait_time)
-            if genre == 177:
-                while True:
-                    data = self.sock.recv(1024)
-                    if b"password" in data:
-                        break
+            if genre == ProtocolCode.GET_SSID_PWD:
+                # B1 is unframed text. The password may arrive after its label.
+                deadline = time.monotonic() + (timeout if timeout is not None else 1.0)
+                try:
+                    while len(data) < 128 and not data.endswith(b'\n'):
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            break
+                        if data and self.__class__.__name__ == "MyCobot280Socket":
+                            remaining = min(remaining, 0.1)
+                        self.sock.settimeout(remaining)
+                        try:
+                            chunk = self.sock.recv(128 - len(data))
+                        except socket.timeout:
+                            break
+                        if not chunk:
+                            break
+                        data += chunk
+                finally:
+                    self.sock.settimeout(timeout if timeout is not None else wait_time)
             elif genre == 192:
                 while True:
                     data += self.sock.recv(1024)
@@ -1361,6 +1390,21 @@ def read(self, genre, method=None, command=None, _class=None, timeout=None, real
                         break
             else:
                 data = self.sock.recv(1024)
+                if self.__class__.__name__ == "MyCobot280Socket" and genre in (
+                        ProtocolCode.SET_SSID_PWD, ProtocolCode.SET_SERVER_PORT):
+                    while data and (len(data) < 3 or len(data) < data[2] + 3):
+                        chunk = self.sock.recv(1024)
+                        if not chunk:
+                            break
+                        data += chunk
+                if self.__class__.__name__ == "MyCobot280Socket" and genre in (
+                        ProtocolCode.SET_BASIC_OUTPUT, ProtocolCode.GET_BASIC_INPUT,
+                        ProtocolCode.SET_BASIC_IO_MODE, ProtocolCode.GET_BASIC_IO_MODE):
+                    while data and len(data) < 7:
+                        chunk = self.sock.recv(7 - len(data))
+                        if not chunk:
+                            break
+                        data += chunk
                 if isinstance(data, str):
                     datas = bytearray()
                     for i in data:
@@ -1371,9 +1415,24 @@ def read(self, genre, method=None, command=None, _class=None, timeout=None, real
         return data
     else:
         if genre == ProtocolCode.GET_SSID_PWD:
-            time.sleep(0.1)
-            if self._serial_port.inWaiting() > 0:
-                datas = self._serial_port.read(self._serial_port.inWaiting())
+            deadline = time.monotonic() + (timeout if timeout is not None else 1.0)
+            idle_until = time.monotonic() + 0.1
+            while len(datas) < 128 and time.monotonic() < deadline:
+                waiting = getattr(self._serial_port, "in_waiting", None)
+                if waiting is None:
+                    waiting = self._serial_port.inWaiting()
+                if not waiting:
+                    if time.monotonic() >= idle_until:
+                        break
+                    time.sleep(0.005)
+                    continue
+                chunk = self._serial_port.read(min(waiting, 128 - len(datas)))
+                if not chunk:
+                    break
+                datas += chunk
+                if datas.endswith(b'\n'):
+                    break
+                idle_until = time.monotonic() + 0.1
             self.log.debug("_read : {}".format(_format_debug_bytes(datas)))
             return datas
         elif genre == ProtocolCode.GET_ACCEI_DATA:

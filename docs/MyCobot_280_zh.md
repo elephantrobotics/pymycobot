@@ -20,6 +20,26 @@ print(angles)
 mc.send_angle(1, 40, 20)
 ```
 
+### Arduino UNO R4 WiFi
+
+使用 UNO R4 WiFi 底座（固件 V1.0.0）时，传入 `uno_r4=True` 以启用 R4 的底座 IO 引脚校验。省略该参数或传入 `False` 时默认按 M5 校验。该参数仅影响 A0～A3 的引脚校验，不改变通信、配网或运动控制逻辑，不能与 `unoq_bridge=True` 同时启用。
+
+USB 串口默认波特率为 115200。以下两种连接任选其一，串口号或 IP 地址按实际情况填写。
+
+```python
+from pymycobot import MyCobot280, MyCobot280Socket
+
+mc = MyCobot280("COM3", uno_r4=True)
+# mc = MyCobot280Socket("192.168.1.100", 9000, uno_r4=True)
+print(mc.get_basic_version())         # 1.0
+print(mc.get_basic_modify_version())  # 0
+print(mc.get_basic_io_mode(14))       # [14, 255]
+```
+
+R4 连接 2.4 GHz WiFi，电脑需与底座在同一局域网。未连接时 LED 点阵显示 OK，连接后滚动显示 IP。默认 TCP 端口为 9000，同时只接受一个 TCP 客户端。USB 和 TCP 可并用，回包通过发出指令的连接返回。
+
+R4 不支持 M5 的 TOF、通用 I2C、LCD 和物理按键功能。`get_tof_distance()`、`get_i2c_data()`、`set_i2c_data()` 仅适用于 M5，请勿在 R4 上调用。
+
 ### Arduino UNO Q 连接方式
 
 myCobot 280 搭配 Arduino UNO Q 使用时，可以根据 Python 程序运行的位置选择实例化方式。
@@ -97,7 +117,7 @@ TCP 模式下，固件超时或残包也会由 UNO Q socket 服务端记录为 `
 
 #### `get_basic_version()`
 
-- **功能:** 获取 M5 版本的basic固件版本
+- **功能:** 获取 M5 或 UNO R4 WiFi 底座固件版本
 - **返回值：** `float` 固件版本
 
 #### `get_basic_modify_version()`
@@ -885,6 +905,10 @@ TCP 模式下，固件超时或残包也会由 UNO Q socket 服务端记录为 `
 
 串口 `MyCobot280` 和 `MyCobot280Socket` 的 A0～A3 接口，成功时返回 `[pin_no, value]`，无回复或回包校验失败时返回 `-1`。`unoq_bridge=True` 的 UNO Q Bridge 路径暂未同步，仍使用旧返回值。
 
+**UNO R4 WiFi** 使用以下四个接口时，`pin_no` 均为整数 2～19，全部可输入或输出。14～19 对应顶部功能接口组五的 A0～A5，按数字电平使用。0、1 保留给 Atom 串口。上电时 2、5 默认输出高电平，其他可用脚的模式为 `0xFF`（255）。先用 `set_basic_io_mode(pin_no, 0)` 设为输入再读，或用 `set_basic_io_mode(pin_no, 1)` 设为输出再写。模式不匹配时固件不回复，接口返回 `-1`。启用 `uno_r4=True` 后，超出 2～19 的引脚、非法模式或电平会在发送前抛出 `MyCobot280DataException`。
+
+以下各接口的引脚列表及上电状态表适用于 **280 M5**。
+
 280 M5 的引脚 `1`、`3` 仅在使用 WiFi 或蓝牙通信时可用作 GPIO。使用时请勿连接 Type-C 线。两脚上电时未设置 GPIO 模式，无默认电平。退出 WiFi 或蓝牙通信后恢复 Type-C 串口功能。
 
 #### `set_basic_output(pin_no, pin_signal)`
@@ -1429,9 +1453,11 @@ else:
 
 ### 13. WLAN 设置
 
+**UNO R4 WiFi** 建议通过 USB 配网。账号和密码按 UTF-8 编码后分别最多 32、64 字节。`set_ssid_pwd()` 保存后自动重连，`get_ssid_pwd()` 返回 `(account, password)`，请勿将密码写入日志。`set_server_port()` 接受 1～32767，修改后 TCP 服务重启，请用新端口重新连接。网络配置和端口掉电保存。设置成功返回 `1`，无回复或回包无效返回 `-1`。参数超限抛出 `MyCobot280DataException`。
+
 #### `set_ssid_pwd(account, password)`
 
-- **功能:** 更改连接的wifi. (适用于M5)
+- **功能:** 更改连接的wifi. （适用于 M5 和 UNO R4 WiFi）
 - **参数:**
   - `account` (`str`) 新的 wifi 账户
   - `password` (`str`) 新的 wifi 密码
@@ -1440,7 +1466,7 @@ else:
 
 #### `get_ssid_pwd()`
 
-- **功能:** 获取连接的wifi账号和密码. (适用于M5)
+- **功能:** 获取连接的wifi账号和密码. （适用于 M5 和 UNO R4 WiFi）
 - **返回值:** 当前连接的wifi账号和密码
 
 #### `set_server_port(port)`

@@ -98,6 +98,7 @@ class MyCobot280(CommandGenerator):
         debug=False,
         thread_lock=True,
         unoq_bridge=False,
+        uno_r4=False,
     ):
         """
         Args:
@@ -106,9 +107,14 @@ class MyCobot280(CommandGenerator):
             timeout  : default 0.1
             debug    : whether show debug info
             unoq_bridge: use Arduino UNO Q Bridge RPC instead of serial port
+            uno_r4: Validate base IO pins for UNO R4 WiFi instead of M5.
         """
         super(MyCobot280, self).__init__(debug)
         self.calibration_parameters = calibration_parameters
+        if uno_r4:
+            self.calibration_parameters = lambda **kwargs: calibration_parameters(**kwargs, uno_r4=True)
+        if uno_r4 and unoq_bridge:
+            raise ValueError("uno_r4 and unoq_bridge cannot be enabled together")
         self.thread_lock = thread_lock
         self.unoq_bridge = unoq_bridge
         self._serial_port = None
@@ -329,10 +335,20 @@ class MyCobot280(CommandGenerator):
                     continue
                 return self._process_mycobot280_response(data, genre)
             return -1
-        if genre == ProtocolCode.SET_SSID_PWD or genre == ProtocolCode.GET_SSID_PWD:
-            self._write(self._flatten(real_command))
+        if genre in (ProtocolCode.SET_SSID_PWD, ProtocolCode.GET_SSID_PWD, ProtocolCode.SET_SERVER_PORT):
+            self._serial_port.reset_input_buffer()
+            if genre == ProtocolCode.SET_SSID_PWD:
+                # Send credentials within 200 ms without waiting for an intermediate ACK.
+                self._write([0xFE, 0xFE, 2, genre, 0xFA])
+                time.sleep(0.02)
+            self._write(real_command)
             data = self._read(genre)
-        elif genre == ProtocolCode.BASIC_I2C_TRANSACT:
+            if not data:
+                return -1
+            if genre == ProtocolCode.SET_SERVER_PORT and data == bytes(real_command):
+                return 1
+            return self._process_received(data, genre)
+        if genre == ProtocolCode.BASIC_I2C_TRANSACT:
             # Protocol requires a 300 ms host wait and no retry on timeout.
             self._serial_port.reset_input_buffer()
             self._write(self._flatten(real_command))
@@ -355,8 +371,6 @@ class MyCobot280(CommandGenerator):
                 break
             else:
                 return -1
-        if genre == ProtocolCode.SET_SSID_PWD:
-            return 1
         if genre in (
             ProtocolCode.SET_BASIC_OUTPUT,
             ProtocolCode.GET_BASIC_INPUT,

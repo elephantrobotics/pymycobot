@@ -931,12 +931,15 @@ def calibration_parameters(**kwargs):
             elif parameter in ("pin_no_basic_input", "pin_no_basic_io_mode",
                                "pin_no_basic_output", "set_pin_no_basic_io_mode"):
                 check_value_type(parameter, value_type, MyCobot280DataException, int)
-                pins = [2, 5, 21, 22, 26] if kwargs.get("unoq_bridge") else [1, 2, 3, 5, 19, 21, 22, 26]
-                is_output = parameter == "pin_no_basic_output" or (
-                    parameter == "set_pin_no_basic_io_mode" and kwargs.get("pin_io_mode") == 1
-                )
-                if not is_output:
-                    pins.extend([35, 36])
+                if kwargs.get("uno_r4"):
+                    pins = list(range(2, 20))
+                else:
+                    pins = [2, 5, 21, 22, 26] if kwargs.get("unoq_bridge") else [1, 2, 3, 5, 19, 21, 22, 26]
+                    is_output = parameter == "pin_no_basic_output" or (
+                        parameter == "set_pin_no_basic_io_mode" and kwargs.get("pin_io_mode") == 1
+                    )
+                    if not is_output:
+                        pins.extend([35, 36])
                 if value not in pins:
                     raise MyCobot280DataException(
                         "The value supported by parameter {} is in {}, but the received value is {}".format(

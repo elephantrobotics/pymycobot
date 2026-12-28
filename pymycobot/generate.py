@@ -5,7 +5,7 @@ import logging
 import time
 
 from pymycobot.log import setup_logging
-from pymycobot.error import calibration_parameters
+from pymycobot.error import calibration_parameters, MyCobot280DataException
 from pymycobot.common import ProtocolCode, DataProcessor
 
 
@@ -591,6 +591,11 @@ class CommandGenerator(DataProcessor):
         """
         self.calibration_parameters(class_name=self.__class__.__name__, account=account, password=password)
 
+        if self.__class__.__name__ in ("MyCobot280", "MyCobot280Socket") and not getattr(self, "unoq_bridge", False):
+            if len(account.encode()) > 32 or len(password.encode()) > 64:
+                raise MyCobot280DataException("SSID and password must not exceed 32 and 64 UTF-8 bytes")
+            return self._mesg(ProtocolCode.SET_SSID_PWD, account, password, has_reply=True)
+
         self._mesg(ProtocolCode.SET_SSID_PWD)  # 先发指令，再发设置的账号密码
         time.sleep(0.02)
         return self._mesg(ProtocolCode.SET_SSID_PWD, account, password, has_reply=True)
@@ -609,6 +614,9 @@ class CommandGenerator(DataProcessor):
         Args:
             port: (int) The new connection port of the server.
         """
+        if self.__class__.__name__ in ("MyCobot280", "MyCobot280Socket") and not getattr(self, "unoq_bridge", False):
+            if type(port) is not int or not 1 <= port <= 32767:
+                raise MyCobot280DataException("TCP port must be an integer from 1 to 32767")
         return self._mesg(ProtocolCode.SET_SERVER_PORT, port)
 
     def get_tof_distance(self):
