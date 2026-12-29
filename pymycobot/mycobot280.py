@@ -335,7 +335,8 @@ class MyCobot280(CommandGenerator):
                     continue
                 return self._process_mycobot280_response(data, genre)
             return -1
-        if genre in (ProtocolCode.SET_SSID_PWD, ProtocolCode.GET_SSID_PWD, ProtocolCode.SET_SERVER_PORT):
+        if genre in (ProtocolCode.SET_SSID_PWD, ProtocolCode.GET_SSID_PWD,
+                     ProtocolCode.SET_SERVER_PORT, ProtocolCode.GET_WIFI_IP_PORT):
             self._serial_port.reset_input_buffer()
             if genre == ProtocolCode.SET_SSID_PWD:
                 # Send credentials within 200 ms without waiting for an intermediate ACK.
@@ -1062,6 +1063,15 @@ class MyCobot280(CommandGenerator):
         """
         self.calibration_parameters(class_name=self.__class__.__name__, servo_id=servo_id)
         return self._mesg(ProtocolCode.RESUME_SERVO_PARAMS, servo_id)
+
+    def get_wifi_ip_port(self):
+        """Return (IPv4 string, TCP port) on UNO R4 WiFi V1.0.1+, or -1 on failure.
+
+        The IP is "0.0.0.0" until assigned. The saved port is still returned.
+        """
+        if self.unoq_bridge:
+            return -1
+        return self._mesg(ProtocolCode.GET_WIFI_IP_PORT, has_reply=True)
 
     def get_basic_modify_version(self):
         """Get basic firmware version"""

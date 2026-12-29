@@ -7,6 +7,7 @@ import logging
 import sys
 import platform
 import socket
+from ipaddress import IPv4Address
 
 import serial
 from pymycobot.robot_info import Robot320Info
@@ -347,6 +348,7 @@ class ProtocolCode(object):
     TOOL_SERIAL_SET_BAUD = 0xB8
     TOOL_SERIAL_SET_TIME_OUT = 0xB9
     SET_SERVER_PORT = 0xB2
+    GET_WIFI_IP_PORT = 0xB3  # myCobot 280 UNO R4 WiFi
 
     # Get the measured distance
     GET_TOF_DISTANCE = 0xC0
@@ -856,6 +858,16 @@ class DataProcessor(object):
                 return 1 if data == bytes([0xFE, 0xFE, 2, genre, 0xFA]) else -1
             if genre == ProtocolCode.SET_SERVER_PORT:
                 return 1 if data == bytes([0xFE, 0xFE, 3, genre, 1, 0xFA]) else -1
+            if genre == ProtocolCode.GET_WIFI_IP_PORT:
+                fields = data.split()
+                if len(fields) != 4 or fields[0] != b'ip:' or fields[2] != b'port:' or not fields[3].isdigit():
+                    return -1
+                try:
+                    ip = str(IPv4Address(fields[1].decode("ascii")))
+                    port = int(fields[3])
+                except ValueError:
+                    return -1
+                return (ip, port) if 1 <= port <= 32767 else -1
             if genre == ProtocolCode.GET_SSID_PWD:
                 account, sep, password = data.rstrip(b'\r\n').partition(b' password: ')
                 if not sep or not account.startswith(b'ssid: ') or len(account[6:]) > 32 or len(password) > 64:
@@ -1351,6 +1363,10 @@ def read(self, genre, method=None, command=None, _class=None, timeout=None, real
             wait_time = 0.2
 
     data = b""
+    # Other models use 0xB3 for binary tool serial replies.
+    text_reply = genre == ProtocolCode.GET_SSID_PWD or (
+        genre == ProtocolCode.GET_WIFI_IP_PORT and self.__class__.__name__ in ("MyCobot280", "MyCobot280Socket")
+    )
     if method is not None:
         if real_command:
             if genre == ProtocolCode.SET_TOQUE_GRIPPER:
@@ -1363,8 +1379,8 @@ def read(self, genre, method=None, command=None, _class=None, timeout=None, real
                     wait_time = 0.3
         try:
             self.sock.settimeout(wait_time)
-            if genre == ProtocolCode.GET_SSID_PWD:
-                # B1 is unframed text. The password may arrive after its label.
+            if text_reply:
+                # WiFi text replies may span multiple packets.
                 deadline = time.monotonic() + (timeout if timeout is not None else 1.0)
                 try:
                     while len(data) < 128 and not data.endswith(b'\n'):
@@ -1414,7 +1430,7 @@ def read(self, genre, method=None, command=None, _class=None, timeout=None, real
         self.log.debug("_read : {}".format(_format_debug_bytes(data)))
         return data
     else:
-        if genre == ProtocolCode.GET_SSID_PWD:
+        if text_reply:
             deadline = time.monotonic() + (timeout if timeout is not None else 1.0)
             idle_until = time.monotonic() + 0.1
             while len(datas) < 128 and time.monotonic() < deadline:

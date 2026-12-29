@@ -22,7 +22,7 @@ mc.send_angle(1, 40, 20)
 
 ### Arduino UNO R4 WiFi
 
-For the UNO R4 WiFi base (firmware V1.0.0), pass `uno_r4=True` to validate the base IO pins against the R4 pinout. Omitting the option or passing `False` selects M5 pin validation. This option only affects pin checks for A0–A3. Communication, WiFi setup and motion control are unchanged. Do not combine it with `unoq_bridge=True`.
+For the UNO R4 WiFi base (firmware V1.0.0 or later), pass `uno_r4=True` to validate the base IO pins against the R4 pinout. Omitting the option or passing `False` selects M5 pin validation. This option only affects pin checks for A0–A3. Communication, WiFi setup and motion control are unchanged. Do not combine it with `unoq_bridge=True`.
 
 USB serial defaults to 115200 baud. Choose one connection below and substitute your serial port or IP address.
 
@@ -1485,6 +1485,14 @@ Full temperature, humidity, and pressure conversion still follows the ENV-IV exa
 
 - **function:** Get connected wifi account and password. (M5 and UNO R4 WiFi)
 - **Return value:** (account, password)
+
+#### `get_wifi_ip_port()`
+
+- **Function:** Read the current WiFi IPv4 address and saved TCP port (command `0xB3`). Requires UNO R4 WiFi firmware V1.0.1 or later. Use USB serial to find the address before connecting. An existing Socket client can also query it.
+- **Return value:**
+  - `(ip, port)` with a string IP address and an integer port, for example `('192.168.1.23', 9000)`.
+  - If WiFi is disconnected or no IP address has been assigned, the result is `('0.0.0.0', port)` with the saved port. Wait for an address before connecting.
+  - `-1` if the reply is missing or invalid.
 
 #### `set_server_port(port)`
 

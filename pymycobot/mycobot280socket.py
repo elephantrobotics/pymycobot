@@ -142,7 +142,8 @@ class MyCobot280Socket(CommandGenerator):
             return result
 
     def _res(self, real_command, has_reply, genre):
-        if genre in (ProtocolCode.SET_SSID_PWD, ProtocolCode.GET_SSID_PWD, ProtocolCode.SET_SERVER_PORT):
+        if genre in (ProtocolCode.SET_SSID_PWD, ProtocolCode.GET_SSID_PWD,
+                     ProtocolCode.SET_SERVER_PORT, ProtocolCode.GET_WIFI_IP_PORT):
             self.sock.settimeout(self.timeout)
             try:
                 if genre == ProtocolCode.SET_SSID_PWD:
@@ -1005,6 +1006,13 @@ class MyCobot280Socket(CommandGenerator):
         """
         self.calibration_parameters(class_name=self.__class__.__name__, servo_id=servo_id)
         return self._mesg(ProtocolCode.RESUME_SERVO_PARAMS, servo_id)
+
+    def get_wifi_ip_port(self):
+        """Return (IPv4 string, TCP port) on UNO R4 WiFi V1.0.1+, or -1 on failure.
+
+        The IP is "0.0.0.0" until assigned. The saved port is still returned.
+        """
+        return self._mesg(ProtocolCode.GET_WIFI_IP_PORT, has_reply=True)
 
     def get_basic_modify_version(self):
         """Get basic firmware version"""
